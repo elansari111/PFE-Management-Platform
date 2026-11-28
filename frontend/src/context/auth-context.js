@@ -8,7 +8,7 @@ export const AuthContext = createContext({
   login: async () => {},
   register: async () => {},
   logout: () => {},
+  updateUser: () => {},
 })
 
 export default AuthContext
-

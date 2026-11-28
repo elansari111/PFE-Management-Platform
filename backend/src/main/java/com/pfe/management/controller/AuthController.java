@@ -1,7 +1,9 @@
 package com.pfe.management.controller;
 
+import com.pfe.management.dto.request.ChangePasswordRequest;
 import com.pfe.management.dto.request.LoginRequest;
 import com.pfe.management.dto.request.RegisterRequest;
+import com.pfe.management.dto.request.UpdateProfileRequest;
 import com.pfe.management.dto.response.AuthResponse;
 import com.pfe.management.dto.response.ErrorResponse;
 import com.pfe.management.dto.response.UserResponse;
@@ -71,5 +73,36 @@ public class AuthController {
         UserResponse response = authService.getCurrentUser(userDetails.getUsername());
         return ResponseEntity.ok(response);
     }
-}
 
+    @PutMapping("/me")
+    @Operation(summary = "Modifier son profil", description = "Met à jour le prénom et le nom de l'utilisateur connecté.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Profil mis à jour"),
+            @ApiResponse(responseCode = "400", description = "Données invalides",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Jeton JWT manquant ou expiré",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<UserResponse> updateProfile(@AuthenticationPrincipal UserDetails userDetails,
+                                                      @Valid @RequestBody UpdateProfileRequest request) {
+        UserResponse response = authService.updateProfile(userDetails.getUsername(), request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/me/password")
+    @Operation(summary = "Changer son mot de passe", description = "Modifie le mot de passe de l'utilisateur connecté après vérification du mot de passe actuel.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Mot de passe modifié"),
+            @ApiResponse(responseCode = "400", description = "Mot de passe actuel incorrect ou nouveau mot de passe invalide",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Jeton JWT manquant ou expiré",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal UserDetails userDetails,
+                                               @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(userDetails.getUsername(), request);
+        return ResponseEntity.noContent().build();
+    }
+}

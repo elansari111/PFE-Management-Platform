@@ -100,6 +100,15 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser)
+    try {
+      localStorage.setItem('pfe_user', JSON.stringify(updatedUser))
+    } catch {
+      // Ignorer
+    }
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -110,6 +119,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}

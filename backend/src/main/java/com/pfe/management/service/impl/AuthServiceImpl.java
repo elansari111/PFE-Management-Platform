@@ -1,11 +1,14 @@
 package com.pfe.management.service.impl;
 
+import com.pfe.management.dto.request.ChangePasswordRequest;
 import com.pfe.management.dto.request.LoginRequest;
 import com.pfe.management.dto.request.RegisterRequest;
+import com.pfe.management.dto.request.UpdateProfileRequest;
 import com.pfe.management.dto.response.AuthResponse;
 import com.pfe.management.dto.response.UserResponse;
 import com.pfe.management.entity.Role;
 import com.pfe.management.entity.User;
+import com.pfe.management.exception.BusinessRuleException;
 import com.pfe.management.exception.ResourceAlreadyExistsException;
 import com.pfe.management.exception.ResourceNotFoundException;
 import com.pfe.management.repository.UserRepository;
@@ -91,9 +94,45 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé avec l'email : " + email));
+        User user = findByEmail(email);
         return toUserResponse(user);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateProfile(String email, UpdateProfileRequest request) {
+        User user = findByEmail(email);
+
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+
+        User savedUser = userRepository.save(user);
+        log.info("Profil mis à jour pour l'utilisateur ID : {}", savedUser.getId());
+
+        return toUserResponse(savedUser);
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(String email, ChangePasswordRequest request) {
+        User user = findByEmail(email);
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new BusinessRuleException("Le mot de passe actuel est incorrect");
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            throw new BusinessRuleException("Le nouveau mot de passe doit être différent de l'ancien");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+        log.info("Mot de passe modifié pour l'utilisateur ID : {}", user.getId());
+    }
+
+    private User findByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé avec l'email : " + email));
     }
 
     private UserResponse toUserResponse(User user) {
@@ -108,4 +147,3 @@ public class AuthServiceImpl implements AuthService {
         );
     }
 }
-

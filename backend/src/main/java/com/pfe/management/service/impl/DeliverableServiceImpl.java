@@ -14,6 +14,7 @@ import com.pfe.management.repository.ProjectRepository;
 import com.pfe.management.repository.UserRepository;
 import com.pfe.management.security.CurrentUserService;
 import com.pfe.management.service.DeliverableService;
+import com.pfe.management.service.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,6 +51,7 @@ public class DeliverableServiceImpl implements DeliverableService {
     private final ProjectMemberRepository projectMemberRepository;
     private final DeliverableMapper deliverableMapper;
     private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
     private static final long MAX_FILE_SIZE_BYTES = 20L * 1024 * 1024;
 
     @Value("${app.upload-dir:./uploads}")
@@ -60,13 +62,15 @@ public class DeliverableServiceImpl implements DeliverableService {
                                   UserRepository userRepository,
                                   ProjectMemberRepository projectMemberRepository,
                                   DeliverableMapper deliverableMapper,
-                                  CurrentUserService currentUserService) {
+                                  CurrentUserService currentUserService,
+                                  NotificationService notificationService) {
         this.deliverableRepository = deliverableRepository;
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.deliverableMapper = deliverableMapper;
-        this.currentUserService = currentUserService;
+                this.currentUserService = currentUserService;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -291,6 +295,10 @@ public class DeliverableServiceImpl implements DeliverableService {
         Deliverable saved = deliverableRepository.save(deliverable);
         log.info("Deliverable ID: {} successfully reviewed to {}", saved.getId(), saved.getStatus());
 
+        boolean approved = saved.getStatus() == DeliverableStatus.APPROVED;
+        notificationService.notifyUser(saved.getCreatedBy(), NotificationType.DELIVERABLE_REVIEWED,
+                approved ? "Livrable validé" : "Livrable refusé",
+                "Votre livrable '" + saved.getTitle() + "' a été " + (approved ? "validé." : "refusé."));
         return deliverableMapper.toResponse(saved);
     }
 

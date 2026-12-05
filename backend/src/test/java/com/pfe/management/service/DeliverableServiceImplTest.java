@@ -65,6 +65,8 @@ class DeliverableServiceImplTest {
 
     @Spy
     private DeliverableMapper deliverableMapper = new DeliverableMapper();
+        @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private DeliverableServiceImpl deliverableService;

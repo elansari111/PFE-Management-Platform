@@ -15,13 +15,13 @@ import {
 import { Badge } from '../ui/Badge'
 import { useToast } from '../ui'
 import { useAuth } from '../../context'
-
+import { useUnreadCount } from '../../features/notifications'
 export function Navbar({ onOpenMobile }) {
   const location = useLocation()
   const navigate = useNavigate()
   const toast = useToast()
   const { user, isAuthenticated, logout } = useAuth()
-
+  const { count: unreadCount } = useUnreadCount({ enabled: isAuthenticated })
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isNotifMenuOpen, setIsNotifMenuOpen] = useState(false)
 
@@ -124,25 +124,33 @@ export function Navbar({ onOpenMobile }) {
             aria-label="Centre de notifications"
             className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors focus:outline-none"
           >
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                       <Bell className="w-5 h-5" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+            )}
           </button>
 
           {isNotifMenuOpen && (
             <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-[#E2E8F0] py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-4 py-2 border-b border-[#E2E8F0] flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900">Notifications</span>
-                <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                  Système actif
+                               <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  {unreadCount} non lue{unreadCount > 1 ? 's' : ''}
                 </span>
               </div>
-              <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-                <div className="p-3 text-xs text-slate-600 hover:bg-slate-50">
-                  <p className="font-semibold text-slate-800">Projets synchronisés</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Connecté à l&apos;API Spring Boot (MySQL).
-                  </p>
-                </div>
+              <div className="p-3 text-xs text-slate-600">
+                {unreadCount > 0
+                  ? `Vous avez ${unreadCount} notification${unreadCount > 1 ? 's' : ''} non lue${unreadCount > 1 ? 's' : ''}.`
+                  : 'Vous n’avez aucune nouvelle notification.'}
+              </div>
+              <div className="px-3 pt-2 border-t border-[#E2E8F0]">
+                <Link
+                  to="/notifications"
+                  onClick={() => setIsNotifMenuOpen(false)}
+                  className="block text-center text-xs font-semibold text-[#1E3A8A] hover:underline"
+                >
+                  Voir toutes les notifications
+                </Link>
               </div>
             </div>
           )}

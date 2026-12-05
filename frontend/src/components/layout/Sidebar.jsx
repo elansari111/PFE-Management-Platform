@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
+import { useUnreadCount } from '../../features/notifications'
 import { ROLES } from '../../utils/constants'
 
 export function Sidebar({
@@ -25,7 +26,8 @@ export function Sidebar({
   onCloseMobile,
 }) {
   const auth = useAuth()
-  const isAdmin = auth?.user?.role === ROLES.ADMIN
+    const isAdmin = auth?.user?.role === ROLES.ADMIN
+  const { count: unreadCount } = useUnreadCount({ enabled: !!auth?.user })
 
   const navigationItems = [
     {
@@ -75,7 +77,7 @@ export function Sidebar({
       to: '/notifications',
       label: 'Notifications',
       icon: Bell,
-      badgeCount: 3,
+            badgeCount: unreadCount,
     },
     {
       to: '/settings',
@@ -166,7 +168,7 @@ export function Sidebar({
                     </span>
                   )}
 
-                  {!isCollapsed && item.badgeCount && (
+                    {!isCollapsed && item.badgeCount > 0 && (
                     <span
                       className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
                         isActive ? 'bg-[#1E3A8A] text-white' : 'bg-[#0DAD98] text-white'

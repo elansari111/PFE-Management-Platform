@@ -3,6 +3,7 @@ package com.pfe.management.service.impl;
 import com.pfe.management.dto.request.ProjectMemberRequest;
 import com.pfe.management.dto.response.ProjectMemberResponse;
 import com.pfe.management.entity.Project;
+import com.pfe.management.entity.NotificationType;
 import com.pfe.management.entity.ProjectMember;
 import com.pfe.management.entity.User;
 import com.pfe.management.exception.ResourceAlreadyExistsException;
@@ -11,6 +12,7 @@ import com.pfe.management.repository.ProjectMemberRepository;
 import com.pfe.management.repository.ProjectRepository;
 import com.pfe.management.repository.UserRepository;
 import com.pfe.management.security.CurrentUserService;
+import com.pfe.management.service.NotificationService;
 import com.pfe.management.service.ProjectMemberService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,16 +31,19 @@ public class ProjectMemberServiceImpl implements ProjectMemberService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final ProjectMemberRepository projectMemberRepository;
-    private final CurrentUserService currentUserService;
+        private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
 
     public ProjectMemberServiceImpl(ProjectRepository projectRepository,
                                     UserRepository userRepository,
                                     ProjectMemberRepository projectMemberRepository,
-                                    CurrentUserService currentUserService) {
+                                    CurrentUserService currentUserService,
+                                    NotificationService notificationService) {
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.currentUserService = currentUserService;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -65,6 +70,10 @@ public class ProjectMemberServiceImpl implements ProjectMemberService {
         ProjectMember member = new ProjectMember(project, user);
         ProjectMember savedMember = projectMemberRepository.save(member);
         log.info("User ID: {} successfully added to project ID: {}", request.getUserId(), projectId);
+
+        notificationService.notifyUser(user, NotificationType.PROJECT_MEMBER_ADDED,
+                "Ajout à un projet",
+                "Vous avez été ajouté au projet '" + project.getTitle() + "'.");
 
         return toResponse(savedMember);
     }

@@ -67,6 +67,8 @@ class TaskServiceImplTest {
 
     @Spy
     private TaskMapper taskMapper = new TaskMapper();
+        @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private TaskServiceImpl taskService;

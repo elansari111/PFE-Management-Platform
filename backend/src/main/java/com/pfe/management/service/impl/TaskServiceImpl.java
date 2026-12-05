@@ -5,6 +5,7 @@ import com.pfe.management.dto.request.TaskStatusRequest;
 import com.pfe.management.dto.request.TaskUpdateRequest;
 import com.pfe.management.dto.response.PageResponse;
 import com.pfe.management.dto.response.TaskResponse;
+import com.pfe.management.entity.NotificationType;
 import com.pfe.management.entity.Project;
 import com.pfe.management.entity.ProjectMember;
 import com.pfe.management.entity.Task;
@@ -18,6 +19,7 @@ import com.pfe.management.repository.ProjectRepository;
 import com.pfe.management.repository.TaskRepository;
 import com.pfe.management.repository.UserRepository;
 import com.pfe.management.security.CurrentUserService;
+import com.pfe.management.service.NotificationService;
 import com.pfe.management.service.TaskService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,20 +44,23 @@ public class TaskServiceImpl implements TaskService {
     private final UserRepository userRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final TaskMapper taskMapper;
-    private final CurrentUserService currentUserService;
+       private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
 
     public TaskServiceImpl(TaskRepository taskRepository,
                            ProjectRepository projectRepository,
                            UserRepository userRepository,
                            ProjectMemberRepository projectMemberRepository,
                            TaskMapper taskMapper,
-                           CurrentUserService currentUserService) {
+                           CurrentUserService currentUserService,
+                           NotificationService notificationService) {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.taskMapper = taskMapper;
         this.currentUserService = currentUserService;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -92,7 +97,13 @@ public class TaskServiceImpl implements TaskService {
 
         Task task = taskMapper.toEntity(request, project, assignedTo);
         Task savedTask = taskRepository.save(task);
-        log.info("Task created successfully with ID: {}", savedTask.getId());
+               log.info("Task created successfully with ID: {}", savedTask.getId());
+
+        if (assignedTo != null) {
+            notificationService.notifyUser(assignedTo, NotificationType.TASK_ASSIGNED,
+                    "Nouvelle tâche assignée",
+                    "La tâche '" + savedTask.getTitle() + "' vous a été assignée.");
+        }
 
         return taskMapper.toResponse(savedTask);
     }

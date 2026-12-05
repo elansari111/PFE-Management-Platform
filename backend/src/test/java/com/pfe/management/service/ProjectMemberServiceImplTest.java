@@ -47,6 +47,8 @@ class ProjectMemberServiceImplTest {
 
     @Mock
     private CurrentUserService currentUserService;
+        @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ProjectMemberServiceImpl projectMemberService;

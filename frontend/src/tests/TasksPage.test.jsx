@@ -3,12 +3,26 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { TasksPage } from '../pages/tasks'
 import { ToastProvider } from '../components/ui/Toast'
 import { taskService } from '../features/tasks'
+import { projectService } from '../features/projects'
+import { useAuth } from '../context/useAuth'
 
 vi.mock('../features/tasks', () => ({
   taskService: {
     getTasks: vi.fn(),
     updateTaskStatus: vi.fn(),
+    createTask: vi.fn(),
+    getProjectMembers: vi.fn(),
   },
+}))
+
+vi.mock('../features/projects', () => ({
+  projectService: {
+    getProjects: vi.fn(),
+  },
+}))
+
+vi.mock('../context/useAuth', () => ({
+  useAuth: vi.fn(),
 }))
 
 const sampleTasks = {
@@ -45,6 +59,7 @@ const renderPage = () =>
 describe('Page Tâches (Kanban)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuth.mockReturnValue({ user: { role: 'STUDENT' } })
   })
 
   it('affiche les tâches dans les bonnes colonnes', async () => {
@@ -88,5 +103,60 @@ describe('Page Tâches (Kanban)', () => {
     })
     const termine = screen.getByRole('region', { name: 'Colonne Terminé' })
     await waitFor(() => expect(termine).toHaveTextContent('Preparer la soutenance'))
+  })
+
+  it('masque le bouton « Nouvelle tâche » pour un étudiant', async () => {
+    taskService.getTasks.mockResolvedValue(sampleTasks)
+    renderPage()
+
+    await screen.findByText('Concevoir le schema de la base')
+    expect(screen.queryByRole('button', { name: 'Nouvelle tâche' })).not.toBeInTheDocument()
+  })
+
+  it('crée une tâche depuis la fenêtre « Nouvelle tâche » (encadrant)', async () => {
+    useAuth.mockReturnValue({ user: { role: 'SUPERVISOR' } })
+    taskService.getTasks.mockResolvedValue(sampleTasks)
+    projectService.getProjects.mockResolvedValue({ content: [{ id: 1, title: 'Projet DevOps' }] })
+    taskService.getProjectMembers.mockResolvedValue([{ userId: 3, firstName: 'Salma', lastName: 'Test' }])
+    taskService.createTask.mockResolvedValue({ id: 9 })
+    renderPage()
+
+    await screen.findByText('Concevoir le schema de la base')
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle tâche' }))
+
+    fireEvent.change(await screen.findByLabelText(/Titre/), { target: { value: 'Écrire la documentation' } })
+    await screen.findByRole('option', { name: 'Projet DevOps' })
+    fireEvent.change(screen.getByLabelText(/Projet/), { target: { value: '1' } })
+    await screen.findByRole('option', { name: 'Salma Test' })
+    fireEvent.change(screen.getByLabelText(/Assignée à/), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Créer la tâche' }))
+
+    await waitFor(() => {
+      expect(taskService.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Écrire la documentation',
+          projectId: 1,
+          assignedToId: 3,
+          status: 'TODO',
+          priority: 'MEDIUM',
+        })
+      )
+    })
+    await waitFor(() => expect(taskService.getTasks).toHaveBeenCalledTimes(2))
+  })
+
+  it('refuse un formulaire vide sans appeler le backend', async () => {
+    useAuth.mockReturnValue({ user: { role: 'ADMIN' } })
+    taskService.getTasks.mockResolvedValue(sampleTasks)
+    projectService.getProjects.mockResolvedValue({ content: [] })
+    renderPage()
+
+    await screen.findByText('Concevoir le schema de la base')
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle tâche' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer la tâche' }))
+
+    expect(await screen.findByText('Le titre est obligatoire.')).toBeInTheDocument()
+    expect(screen.getByText('Choisissez un projet.')).toBeInTheDocument()
+    expect(taskService.createTask).not.toHaveBeenCalled()
   })
 })

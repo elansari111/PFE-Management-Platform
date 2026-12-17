@@ -1,4 +1,6 @@
-target/
+node_modules/
+uploads/
+coverage/
 .git/
 .idea/
 .vscode/

@@ -4,7 +4,8 @@ on:
   push:
     branches:
       - main
-      - develop
+      - 'dev-*'
+      - 'feat/*'
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -12,7 +13,6 @@ on:
   pull_request:
     branches:
       - main
-      - develop
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -28,10 +28,10 @@ permissions:
 
 jobs:
   # ============================================================================
-  # JOB 1 : BACKEND CI (Spring Boot 3 + Java 21)
+  # JOB 1 : BACKEND CI (Express.js + Node 20)
   # ============================================================================
   backend-ci:
-    name: Backend CI (Spring Boot & Tests)
+    name: Backend CI (Express.js & Tests)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -43,44 +43,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21 (Eclipse Temurin)
-        uses: actions/setup-java@v4
+      - name: Set up Node.js LTS (20.x)
+        uses: actions/setup-node@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: 'maven'
-          cache-dependency-path: backend/pom.xml
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
 
-      - name: Verify Maven wrapper scripts
-        run: |
-          if [ ! -f mvnw ] || [ ! -f .mvn/wrapper/maven-wrapper.properties ]; then
-            echo "::error::Maven wrapper non trouvé dans le répertoire backend !"
-            exit 1
-          fi
-          chmod +x mvnw
+      - name: Install dependencies (npm ci)
+        run: npm ci
 
-      - name: Compile and execute automated tests
-        run: ./mvnw -B --no-transfer-progress clean verify
+      - name: Linting (ESLint)
+        run: npm run lint
 
-      - name: Upload Surefire test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-surefire-reports
-          path: backend/target/surefire-reports/
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Filter and upload packaged JAR artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-jar
-          path: |
-            backend/target/*.jar
-            !backend/target/*.jar.original
-          retention-days: 7
-          if-no-files-found: error
+      - name: Execute backend tests
+        run: npm test
 
   # ============================================================================
   # JOB 2 : FRONTEND CI (React + TypeScript + Vite)
@@ -192,16 +169,16 @@ jobs:
 
           # Évaluation Backend
           if [ "$BACKEND_RESULT" = "success" ]; then
-            echo "| **Backend (Spring Boot 3 / Java 21)** | ✅ SUCCESS | Compilation, 23 tests automatisés et artefact JAR validés. |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Backend (Express.js / Node 20)** | ✅ SUCCESS | Lint et tests automatisés validés. |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| **Backend (Spring Boot 3 / Java 21)** | ❌ FAILURE | Erreur de compilation ou tests échoués. |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Backend (Express.js / Node 20)** | ❌ FAILURE | Erreur de lint ou tests échoués. |" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           # Évaluation Frontend
           if [ "$FRONTEND_RESULT" = "success" ]; then
-            echo "| **Frontend (React / Vite / TypeScript)** | 🟡 ATTENTE / SUCCESS | Vérifications validées (ou initialisation en cours d'attente). |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Frontend (React / Vite)** | ✅ SUCCESS | Lint, tests et build de production validés. |" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "| **Frontend (React / Vite / TypeScript)** | ❌ FAILURE | Erreur de build, de lint ou de test frontend. |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Frontend (React / Vite)** | ❌ FAILURE | Erreur de build, de lint ou de test frontend. |" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           echo "" >> "$GITHUB_STEP_SUMMARY"

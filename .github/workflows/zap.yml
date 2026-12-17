@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'dev-*'
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -15,6 +14,10 @@ on:
     # Scan hebdomadaire tous les lundis à 05:00 UTC
     - cron: '0 5 * * 1'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read

@@ -1,28 +1,22 @@
-# ---------- Étape 1 : build ----------
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM node:20-alpine
+
+RUN apk add --no-cache curl \
+    && addgroup -S app \
+    && adduser -S -u 1001 -G app app \
+    && mkdir -p /app/uploads \
+    && chown -R app:app /app
+
 WORKDIR /app
 
-# Cache des dépendances Maven (couche séparée)
-COPY pom.xml .
-RUN mvn -B --no-transfer-progress dependency:go-offline
+COPY package*.json ./
+RUN npm ci --omit=dev
 
 COPY src ./src
-# Les tests sont déjà exécutés par la CI GitHub Actions
-RUN mvn -B --no-transfer-progress -DskipTests package
+COPY db ./db
 
-# ---------- Étape 2 : runtime ----------
-FROM eclipse-temurin:21-jre
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd -r -u 1001 app \
-    && mkdir -p /app/uploads \
-    && chown -R app /app
-
-WORKDIR /app
-COPY --from=build /app/target/*.jar /app/app.jar
+RUN chown -R app:app /app
 
 USER app
 EXPOSE 8080
-ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+ENV NODE_ENV=production
+CMD ["node", "src/server.js"]

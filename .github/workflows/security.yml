@@ -4,15 +4,14 @@ on:
   push:
     branches:
       - main
-      - develop
       - 'dev-*'
+      - 'feat/*'
     paths-ignore:
       - '**.md'
       - 'docs/**'
   pull_request:
     branches:
       - main
-      - develop
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -20,6 +19,10 @@ on:
     # Scan hebdomadaire tous les lundis à 04:00 UTC
     - cron: '0 4 * * 1'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read

@@ -210,6 +210,24 @@ export const projectService = {
       }
     }
   },
+
+  async getProjectMembers(projectId) {
+    if (isMockEnabled()) return []
+    const response = await apiClient.get(`/projects/${projectId}/members`)
+    return response.data
+  },
+
+  async addProjectMember(projectId, userId) {
+    if (isMockEnabled()) return null
+    const response = await apiClient.post(`/projects/${projectId}/members`, { userId })
+    return response.data
+  },
+
+  async removeProjectMember(projectId, userId) {
+    if (isMockEnabled()) return true
+    await apiClient.delete(`/projects/${projectId}/members/${userId}`)
+    return true
+  },
 }
 
 export default projectService

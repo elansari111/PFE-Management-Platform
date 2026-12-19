@@ -82,5 +82,16 @@ export const openApiSpec = {
     '/api/v1/notifications': {
       get: { tags: ['Notifications'], summary: 'Notifications de l’utilisateur', responses: { 200: { description: 'OK' } } },
     },
+    '/api/v1/supervision/supervisors': {
+      get: { tags: ['Supervision'], summary: 'Annuaire des encadrants', responses: { 200: { description: 'OK' } } },
+    },
+    '/api/v1/supervision/meetings': {
+      get: { tags: ['Supervision'], summary: 'Liste des réunions de suivi', responses: { 200: { description: 'OK' } } },
+      post: { tags: ['Supervision'], summary: 'Planifier une réunion (ADMIN/SUPERVISOR)', responses: { 201: { description: 'Créée' } } },
+    },
+    '/api/v1/supervision/evaluations': {
+      get: { tags: ['Supervision'], summary: 'Liste des évaluations', responses: { 200: { description: 'OK' } } },
+      post: { tags: ['Supervision'], summary: 'Ajouter une évaluation (ADMIN/SUPERVISOR)', responses: { 201: { description: 'Créée' } } },
+    },
   },
 }

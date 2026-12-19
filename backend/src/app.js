@@ -11,6 +11,7 @@ import taskRoutes from './routes/taskRoutes.js'
 import deliverableRoutes from './routes/deliverableRoutes.js'
 import userRoutes from './routes/userRoutes.js'
 import notificationRoutes from './routes/notificationRoutes.js'
+import supervisionRoutes from './routes/supervisionRoutes.js'
 import { errorHandler, NotFoundError } from './utils/errors.js'
 
 const register = new client.Registry()
@@ -94,6 +95,7 @@ export function createApp() {
   app.use('/api/v1/deliverables', deliverableRoutes)
   app.use('/api/v1/users', userRoutes)
   app.use('/api/v1/notifications', notificationRoutes)
+  app.use('/api/v1/supervision', supervisionRoutes)
 
   // 404 fallback
   app.use((_req, _res, next) => {

@@ -45,6 +45,8 @@ import {
   useToast,
 } from '../../components/ui'
 import { projectService } from '../../features/projects'
+import { notificationService } from '../../features/notifications'
+import { isMockEnabled } from '../../mocks'
 import ProjectDetailModal from '../../features/projects/components/ProjectDetailModal'
 import ProjectFormModal from '../../features/projects/components/ProjectFormModal'
 
@@ -52,6 +54,7 @@ export function DashboardPage() {
   const toast = useToast()
 
   const [stats, setStats] = useState(null)
+  const [recentNotifications, setRecentNotifications] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [selectedProject, setSelectedProject] = useState(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
@@ -61,8 +64,12 @@ export function DashboardPage() {
   const loadDashboardData = useCallback(async () => {
     setIsLoading(true)
     try {
-      const data = await projectService.getDashboardStats()
+      const [data, notifs] = await Promise.all([
+        projectService.getDashboardStats(),
+        isMockEnabled() ? Promise.resolve([]) : notificationService.getAll(false).catch(() => []),
+      ])
       setStats(data)
+      setRecentNotifications(Array.isArray(notifs) ? notifs.slice(0, 5) : [])
     } catch (err) {
       console.error('Erreur dashboard:', err)
       toast.error('Erreur', 'Impossible de charger les métriques du tableau de bord.')
@@ -488,7 +495,21 @@ export function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {recentActivitiesMock.map((act) => {
+                {(!isMockEnabled() && recentNotifications.length > 0
+                  ? recentNotifications.map((n) => ({
+                      id: n.id,
+                      user: n.title,
+                      action: '',
+                      target: n.message,
+                      time: n.createdAt ? new Date(n.createdAt).toLocaleString('fr-FR') : '',
+                      icon: n.type === 'DELIVERABLE_REVIEWED' ? FileText : CheckCircle2,
+                      color:
+                        n.type === 'DELIVERABLE_REVIEWED'
+                          ? 'text-blue-600 bg-blue-50'
+                          : 'text-emerald-600 bg-emerald-50',
+                    }))
+                  : recentActivitiesMock
+                ).map((act) => {
                   const Icon = act.icon
                   return (
                     <div key={act.id} className="relative group">

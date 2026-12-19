@@ -23,7 +23,7 @@ export function ToastProvider({ children }) {
       }
       return id
     },
-    [removeToast]
+    [removeToast],
   )
 
   const toast = useMemo(
@@ -35,7 +35,7 @@ export function ToastProvider({ children }) {
       warning: (title, message) => addToast({ title, message, type: 'warning' }),
       remove: removeToast,
     }),
-    [addToast, removeToast]
+    [addToast, removeToast],
   )
 
   return (
@@ -52,7 +52,7 @@ export function ToastContainer({ toasts, onClose }) {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-50 flex flex-col space-y-2.5 max-w-sm w-full pointer-events-none"
+      className="fixed bottom-4 right-4 z-50 flex flex-col space-y-2.5 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onClose={() => onClose(toast.id)} />
@@ -98,7 +98,9 @@ function ToastItem({ toast, onClose }) {
     >
       <div className="shrink-0 mr-3 mt-0.5">{currentStyle.icon}</div>
       <div className="flex-1 pr-2">
-        {toast.title && <h5 className="text-xs sm:text-sm font-bold text-slate-900">{toast.title}</h5>}
+        {toast.title && (
+          <h5 className="text-xs sm:text-sm font-bold text-slate-900">{toast.title}</h5>
+        )}
         {toast.message && (
           <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{toast.message}</p>
         )}

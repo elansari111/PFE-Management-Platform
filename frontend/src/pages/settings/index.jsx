@@ -1,6 +1,5 @@
 import { Settings, Server, LogOut, ExternalLink } from 'lucide-react'
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -9,7 +8,6 @@ import {
   CardTitle,
 } from '../../components/ui'
 import apiClient from '../../services/apiClient'
-import { isMockEnabled } from '../../mocks'
 import { useAuth } from '../../context/useAuth'
 import { ROLES } from '../../utils/constants'
 
@@ -61,18 +59,13 @@ export function SettingsPage() {
             <Server className="h-5 w-5" aria-hidden="true" />
             Configuration
           </CardTitle>
-          <CardDescription>Valeurs utilisées par cette instance du frontend (lecture seule).</CardDescription>
+          <CardDescription>
+            Valeurs utilisées par cette instance du frontend (lecture seule).
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <dl className="divide-y divide-[#E2E8F0]">
             <ConfigRow label="URL de l’API backend">{apiClient.defaults.baseURL}</ConfigRow>
-            <ConfigRow label="Mode démonstration">
-              {isMockEnabled() ? (
-                <Badge variant="warning">Activé (données simulées)</Badge>
-              ) : (
-                <Badge variant="success">Désactivé (API réelle)</Badge>
-              )}
-            </ConfigRow>
             <ConfigRow label="Environnement">{import.meta.env.MODE}</ConfigRow>
             <ConfigRow label="Compte connecté">{user?.email || '—'}</ConfigRow>
           </dl>
@@ -87,7 +80,8 @@ export function SettingsPage() {
               Outils d’administration
             </CardTitle>
             <CardDescription>
-              Liens vers la documentation et le monitoring (Grafana et Prometheus sont accessibles en local).
+              Liens vers la documentation et le monitoring (Grafana et Prometheus sont accessibles
+              en local).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -118,7 +112,11 @@ export function SettingsPage() {
           <CardDescription>Fermez votre session sur cet appareil.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="danger" onClick={() => auth?.logout?.()} leftIcon={<LogOut className="h-4 w-4" />}>
+          <Button
+            variant="danger"
+            onClick={() => auth?.logout?.()}
+            leftIcon={<LogOut className="h-4 w-4" />}
+          >
             Se déconnecter
           </Button>
         </CardContent>

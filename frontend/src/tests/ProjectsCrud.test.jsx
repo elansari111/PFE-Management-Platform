@@ -8,6 +8,7 @@ import { projectSchema } from '../features/projects/projectSchema'
 import { ToastProvider } from '../components/ui/Toast'
 import apiClient from '../services/apiClient'
 
+vi.mock('../context', () => ({ useAuth: () => ({ user: { role: 'ADMIN' } }) }))
 describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
   beforeEach(() => {
     setMockMode(true)
@@ -51,9 +52,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
       }
       const result = projectSchema.safeParse(invalidDates)
       expect(result.success).toBe(false)
-      expect(result.error?.issues[0]?.message).toMatch(
-        /date de fin ne peut pas être antérieure/i
-      )
+      expect(result.error?.issues[0]?.message).toMatch(/date de fin ne peut pas être antérieure/i)
     })
   })
 
@@ -82,7 +81,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
       await expect(
         projectMockService.createProject({
           title: 'Nouveau Sujet Unique 2026',
-        })
+        }),
       ).rejects.toThrow(/existe déjà/i)
     })
 
@@ -108,12 +107,12 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
         expect(
-          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).toBeInTheDocument()
       })
 
@@ -122,7 +121,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
       fireEvent.click(cardsBtn)
 
       expect(
-        screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+        screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
       ).toBeInTheDocument()
 
       // Retour en vue Tableau
@@ -137,12 +136,12 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
         expect(
-          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).toBeInTheDocument()
       })
 
@@ -151,10 +150,10 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText('Système IoT de Surveillance Environnementale Urbaine')
+          screen.getByText('Système IoT de Surveillance Environnementale Urbaine'),
         ).toBeInTheDocument()
         expect(
-          screen.queryByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.queryByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).not.toBeInTheDocument()
       })
     })
@@ -165,12 +164,12 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
         expect(
-          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).toBeInTheDocument()
       })
 
@@ -178,11 +177,9 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
       fireEvent.change(statusSelect, { target: { value: 'COMPLETED' } })
 
       await waitFor(() => {
+        expect(screen.getByText('Application Mobile de Télémédecine Sécurisée')).toBeInTheDocument()
         expect(
-          screen.getByText('Application Mobile de Télémédecine Sécurisée')
-        ).toBeInTheDocument()
-        expect(
-          screen.queryByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.queryByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).not.toBeInTheDocument()
       })
     })
@@ -193,12 +190,12 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
         expect(
-          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).toBeInTheDocument()
       })
 
@@ -225,12 +222,12 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
         expect(
-          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).toBeInTheDocument()
       })
 
@@ -261,12 +258,12 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
         expect(
-          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.getByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).toBeInTheDocument()
       })
 
@@ -286,7 +283,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
       // Attente de la suppression du projet de la liste
       await waitFor(() => {
         expect(
-          screen.queryByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant')
+          screen.queryByText('Plateforme PFE avec CI/CD, DevSecOps & AI Encadrant'),
         ).not.toBeInTheDocument()
       })
     })
@@ -303,13 +300,11 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <ProjectsPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
-        expect(
-          screen.getByText(/Erreur lors de la récupération des projets/i)
-        ).toBeInTheDocument()
+        expect(screen.getByText(/Erreur lors de la récupération des projets/i)).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /Réessayer/i })).toBeInTheDocument()
       })
     })
@@ -322,7 +317,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
           <MemoryRouter>
             <DashboardPage />
           </MemoryRouter>
-        </ToastProvider>
+        </ToastProvider>,
       )
 
       await waitFor(() => {
@@ -333,9 +328,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
       })
 
       // Vérification du conteneur Recharts
-      expect(
-        screen.getByText('Répartition des Projets par Statut')
-      ).toBeInTheDocument()
+      expect(screen.getByText('Répartition des Projets par Statut')).toBeInTheDocument()
     })
   })
 })

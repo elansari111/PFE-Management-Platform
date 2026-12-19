@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import apiClient from '../services/apiClient'
 import { isMockEnabled } from '../mocks'
 import { AuthContext } from './auth-context'
@@ -125,8 +125,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  return useContext(AuthContext)
 }

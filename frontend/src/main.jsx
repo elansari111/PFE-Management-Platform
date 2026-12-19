@@ -6,6 +6,7 @@ import { AuthProvider } from './context'
 import { ToastProvider } from './components/ui'
 import './styles/globals.css'
 
+document.documentElement.dataset.theme = localStorage.getItem('pfe-theme') || 'dark'
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
@@ -15,5 +16,5 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
-  </React.StrictMode>
+  </React.StrictMode>,
 )

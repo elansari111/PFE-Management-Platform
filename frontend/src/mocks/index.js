@@ -18,6 +18,7 @@ export const setMockMode = (enabled) => {
  * 3. Environnement de test Vitest (MODE === 'test') par défaut pour isoler les tests
  */
 export const isMockEnabled = () => {
+  if (import.meta.env.PROD) return false
   if (mockOverride !== null) {
     return mockOverride
   }

@@ -1,3 +1,4 @@
+import { collectPages } from '../../services/collectPages'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { RefreshCw, Calendar, User, Folder, CheckSquare, Plus } from 'lucide-react'
 import {
@@ -68,7 +69,8 @@ function NewTaskModal({ isOpen, onClose, onCreated }) {
         if (!cancelled) setProjects(result?.content || [])
       })
       .catch((err) => {
-        if (!cancelled) toast.error('Projets indisponibles', err.message || 'Impossible de charger les projets.')
+        if (!cancelled)
+          toast.error('Projets indisponibles', err.message || 'Impossible de charger les projets.')
       })
     return () => {
       cancelled = true
@@ -99,9 +101,11 @@ function NewTaskModal({ isOpen, onClose, onCreated }) {
   const validate = () => {
     const next = {}
     if (!form.title.trim()) next.title = 'Le titre est obligatoire.'
-    else if (form.title.trim().length > 200) next.title = 'Le titre ne doit pas dépasser 200 caractères.'
+    else if (form.title.trim().length > 200)
+      next.title = 'Le titre ne doit pas dépasser 200 caractères.'
     if (!form.projectId) next.projectId = 'Choisissez un projet.'
-    if (form.dueDate && form.dueDate < todayISO()) next.dueDate = "L'échéance ne peut pas être dans le passé."
+    if (form.dueDate && form.dueDate < todayISO())
+      next.dueDate = "L'échéance ne peut pas être dans le passé."
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -162,7 +166,10 @@ function NewTaskModal({ isOpen, onClose, onCreated }) {
         />
 
         <div className="space-y-1.5">
-          <label htmlFor="task-description" className="block text-xs font-semibold text-slate-700 tracking-wide">
+          <label
+            htmlFor="task-description"
+            className="block text-xs font-semibold text-slate-700 tracking-wide"
+          >
             Description
           </label>
           <textarea
@@ -180,7 +187,9 @@ function NewTaskModal({ isOpen, onClose, onCreated }) {
           required
           placeholder="Choisir un projet"
           value={form.projectId}
-          onChange={(e) => setForm((prev) => ({ ...prev, projectId: e.target.value, assignedToId: '' }))}
+          onChange={(e) =>
+            setForm((prev) => ({ ...prev, projectId: e.target.value, assignedToId: '' }))
+          }
           options={projects.map((p) => ({ value: String(p.id), label: p.title }))}
           error={errors.projectId}
         />
@@ -238,7 +247,9 @@ function getAssigneeName(task) {
 }
 
 function getProjectName(task) {
-  return task.projectTitle || task.project?.title || (task.projectId ? `Projet #${task.projectId}` : '')
+  return (
+    task.projectTitle || task.project?.title || (task.projectId ? `Projet #${task.projectId}` : '')
+  )
 }
 
 function isOverdue(task) {
@@ -277,7 +288,9 @@ function TaskCard({ task, onStatusChange, isUpdating }) {
           <span className="truncate">{getAssigneeName(task)}</span>
         </div>
         {task.dueDate && (
-          <div className={`flex items-center gap-1.5 ${overdue ? 'text-rose-600 font-semibold' : ''}`}>
+          <div
+            className={`flex items-center gap-1.5 ${overdue ? 'text-rose-600 font-semibold' : ''}`}
+          >
             <Calendar className="w-3 h-3 shrink-0" />
             <span>
               {task.dueDate}
@@ -327,9 +340,9 @@ export function TasksPage() {
     setIsLoading(true)
     setError(null)
     try {
-      const result = await taskService.getTasks()
+      const result = await collectPages((page) => taskService.getTasks({ page }))
       if (!isMountedRef.current) return
-      setTasks(result?.content || [])
+      setTasks(result)
     } catch (err) {
       if (!isMountedRef.current) return
       setError(err.message || 'Impossible de charger les tâches.')
@@ -349,9 +362,14 @@ export function TasksPage() {
       const updated = await taskService.updateTaskStatus(task.id, newStatus)
       if (!isMountedRef.current) return
       setTasks((prev) =>
-        prev.map((t) => (t.id === task.id ? { ...t, ...updated, status: updated?.status || newStatus } : t))
+        prev.map((t) =>
+          t.id === task.id ? { ...t, ...updated, status: updated?.status || newStatus } : t,
+        ),
       )
-      toast.success('Statut mis à jour', `« ${task.title} » est maintenant dans la colonne choisie.`)
+      toast.success(
+        'Statut mis à jour',
+        `« ${task.title} » est maintenant dans la colonne choisie.`,
+      )
     } catch (err) {
       if (!isMountedRef.current) return
       toast.error('Modification refusée', err.message || 'Impossible de changer le statut.')
@@ -365,7 +383,9 @@ export function TasksPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-extrabold text-[#1E3A8A] tracking-tight">Tâches & Kanban</h1>
+            <h1 className="text-2xl font-extrabold text-[#1E3A8A] tracking-tight">
+              Tâches & Kanban
+            </h1>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-[#1E3A8A]">
               {tasks.length} au total
             </span>
@@ -377,7 +397,11 @@ export function TasksPage() {
 
         <div className="flex items-center gap-2">
           {canCreate && (
-            <Button size="sm" onClick={() => setIsCreateOpen(true)} leftIcon={<Plus className="w-3.5 h-3.5" />}>
+            <Button
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+            >
               Nouvelle tâche
             </Button>
           )}
@@ -394,13 +418,20 @@ export function TasksPage() {
       </div>
 
       {canCreate && (
-        <NewTaskModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreated={loadTasks} />
+        <NewTaskModal
+          isOpen={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          onCreated={loadTasks}
+        />
       )}
 
       {error ? (
         <ErrorState title="Chargement impossible" message={error} onRetry={loadTasks} />
       ) : isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" data-testid="tasks-loading">
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"
+          data-testid="tasks-loading"
+        >
           {COLUMNS.map((c) => (
             <Skeleton key={c.key} className="h-64 rounded-xl" />
           ))}

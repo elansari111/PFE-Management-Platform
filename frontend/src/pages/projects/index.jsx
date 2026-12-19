@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
 } from 'lucide-react'
 import {
   Button,
@@ -39,13 +38,14 @@ import {
   useToast,
 } from '../../components/ui'
 import { projectService } from '../../features/projects'
-import { isMockEnabled } from '../../mocks'
+import { useAuth } from '../../context'
 import ProjectFormModal from '../../features/projects/components/ProjectFormModal'
 import ProjectDetailModal from '../../features/projects/components/ProjectDetailModal'
 
-export function ProjectsPage() {
+export function ProjectsPage({ query = '' }) {
   const toast = useToast()
-  const isMock = isMockEnabled()
+  const role = useAuth()?.user?.role
+  const canEdit = ['SUPERVISOR', 'ADMIN'].includes(role)
 
   // États des données
   const [projects, setProjects] = useState([])
@@ -61,7 +61,7 @@ export function ProjectsPage() {
   const [error, setError] = useState(null)
 
   // Filtres, recherche et affichage
-  const [searchTerm, setSearchTerm] = useState('')
+  const [searchTerm, setSearchTerm] = useState(query)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [sortBy, setSortBy] = useState('createdAt')
   const [sortDirection, setSortDirection] = useState('DESC')
@@ -75,7 +75,7 @@ export function ProjectsPage() {
   const [isActionLoading, setIsActionLoading] = useState(false)
   const [formApiErrors, setFormApiErrors] = useState(null)
 
-    // Évite les mises à jour d'état après le démontage du composant
+  // Évite les mises à jour d'état après le démontage du composant
   const isMountedRef = useRef(true)
   useEffect(() => {
     isMountedRef.current = true
@@ -113,17 +113,14 @@ export function ProjectsPage() {
       } catch (err) {
         if (!isMountedRef.current) return
         console.error('Erreur chargement projets:', err)
-        setError(
-          err.message ||
-            'Impossible de charger la liste des projets. Vérifiez la connexion au backend Spring Boot.'
-        )
+        setError(err.message || 'Vérifiez votre connexion ou reconnectez-vous.')
       } finally {
         if (isMountedRef.current) {
           setIsLoading(false)
         }
       }
     },
-    [statusFilter, pagination.pageSize, sortBy, sortDirection, searchTerm]
+    [statusFilter, pagination.pageSize, sortBy, sortDirection, searchTerm],
   )
 
   useEffect(() => {
@@ -163,16 +160,13 @@ export function ProjectsPage() {
         setIsFormOpen(false)
         toast.success(
           'Projet modifié avec succès',
-          `Le projet "${updated.title}" a été mis à jour.`
+          `Le projet "${updated.title}" a été mis à jour.`,
         )
       } else {
         // Création
         const created = await projectService.createProject(formData)
         setIsFormOpen(false)
-        toast.success(
-          'Projet créé avec succès',
-          `Le sujet "${created.title}" a été enregistré.`
-        )
+        toast.success('Projet créé avec succès', `Le sujet "${created.title}" a été enregistré.`)
       }
       loadProjects(pagination.pageNumber)
     } catch (err) {
@@ -181,10 +175,7 @@ export function ProjectsPage() {
       } else if (err.status === 409) {
         setFormApiErrors({ title: err.message || 'Un projet avec ce titre existe déjà' })
       } else if (err.status === 401) {
-        toast.error(
-          'Action non autorisée (401)',
-          'Cette opération requiert un jeton JWT valide (Spring Security). Utilisez le mode Mock pour simuler l’action.'
-        )
+        toast.error('Action non autorisée (401)', 'Vérifiez votre connexion ou reconnectez-vous.')
       } else {
         toast.error('Erreur', err.message || 'Échec de l’opération sur le projet.')
       }
@@ -201,14 +192,14 @@ export function ProjectsPage() {
       setIsDeleteOpen(false)
       toast.success(
         'Projet supprimé',
-        `Le projet #${selectedProject.id} a été retiré de la plateforme.`
+        `Le projet #${selectedProject.id} a été retiré de la plateforme.`,
       )
       loadProjects(pagination.pageNumber)
     } catch (err) {
       if (err.status === 401) {
         toast.error(
           'Suppression non autorisée (401)',
-          'Spring Security bloque les requêtes DELETE anonymes. Activez VITE_USE_MOCK=true pour tester en mode démo.'
+          'Vérifiez votre connexion ou reconnectez-vous.',
         )
       } else {
         toast.error('Erreur de suppression', err.message || 'Impossible de supprimer le projet.')
@@ -264,37 +255,18 @@ export function ProjectsPage() {
             Actualiser
           </Button>
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleOpenCreate}
-            leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Nouveau Projet
-          </Button>
+          {canEdit && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleOpenCreate}
+              leftIcon={<Plus className="w-4 h-4" />}
+            >
+              Nouveau Projet
+            </Button>
+          )}
         </div>
       </div>
-
-      {/* Bannière Mode Démonstration explicite si VITE_USE_MOCK est actif */}
-      {isMock ? (
-        <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 flex items-start space-x-3 text-xs shadow-2xs">
-          <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <strong className="font-bold">Mode Démonstration Actif (VITE_USE_MOCK=true) :</strong> Les
-            opérations CRUD (création, modification, suppression) sont simulées en mémoire locale.
-            Aucune altération n&apos;est transmise au backend Spring Boot ni à la base MySQL.
-          </div>
-        </div>
-      ) : (
-        <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-blue-900 flex items-start space-x-3 text-xs">
-          <FolderGit2 className="w-4 h-4 text-[#1E3A8A] shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <strong className="font-bold">Mode API Spring Boot Connecté :</strong> Les données sont
-            interrogées via <code className="font-mono text-blue-950 font-semibold">GET /api/v1/projects</code>.
-            Les opérations de modification requièrent un jeton JWT valide selon les règles de sécurité Spring Security.
-          </div>
-        </div>
-      )}
 
       {/* Barre de filtres et recherche */}
       <Card className="p-4">
@@ -354,7 +326,9 @@ export function ProjectsPage() {
                 onClick={() => setViewMode('table')}
                 aria-label="Vue Tableau"
                 className={`p-1.5 rounded-md transition-colors ${
-                  viewMode === 'table' ? 'bg-white shadow-2xs text-[#1E3A8A]' : 'text-slate-400 hover:text-slate-700'
+                  viewMode === 'table'
+                    ? 'bg-white shadow-2xs text-[#1E3A8A]'
+                    : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
                 <List className="w-4 h-4" />
@@ -364,7 +338,9 @@ export function ProjectsPage() {
                 onClick={() => setViewMode('cards')}
                 aria-label="Vue Cartes"
                 className={`p-1.5 rounded-md transition-colors ${
-                  viewMode === 'cards' ? 'bg-white shadow-2xs text-[#1E3A8A]' : 'text-slate-400 hover:text-slate-700'
+                  viewMode === 'cards'
+                    ? 'bg-white shadow-2xs text-[#1E3A8A]'
+                    : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -405,7 +381,7 @@ export function ProjectsPage() {
               : 'Commencez par créer le premier projet de fin d’études.'
           }
           actionLabel="Créer un Projet"
-          onAction={handleOpenCreate}
+          onAction={canEdit ? handleOpenCreate : undefined}
         />
       ) : viewMode === 'table' ? (
         /* VUE TABLEAU */
@@ -424,15 +400,11 @@ export function ProjectsPage() {
             <TableBody>
               {projects.map((proj) => (
                 <TableRow key={proj.id} className="group">
-                  <TableCell className="font-mono text-xs text-slate-400">
-                    #{proj.id}
-                  </TableCell>
+                  <TableCell className="font-mono text-xs text-slate-400">#{proj.id}</TableCell>
 
                   <TableCell className="max-w-xs sm:max-w-md">
                     <div className="space-y-0.5">
-                      <span className="font-bold text-[#1E3A8A] block truncate">
-                        {proj.title}
-                      </span>
+                      <span className="font-bold text-[#1E3A8A] block truncate">{proj.title}</span>
                       <p className="text-xs text-slate-500 line-clamp-1">
                         {proj.description || 'Sans description'}
                       </p>
@@ -483,24 +455,28 @@ export function ProjectsPage() {
                       >
                         <Eye className="w-4 h-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Modifier ${proj.title}`}
-                        className="p-1.5 text-slate-500 hover:text-amber-600"
-                        onClick={() => handleOpenEdit(proj)}
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Supprimer ${proj.title}`}
-                        className="p-1.5 text-slate-500 hover:text-rose-600"
-                        onClick={() => handleOpenDelete(proj)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      {canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Modifier ${proj.title}`}
+                          className="p-1.5 text-slate-500 hover:text-amber-600"
+                          onClick={() => handleOpenEdit(proj)}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                      )}
+                      {role === 'ADMIN' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Supprimer ${proj.title}`}
+                          className="p-1.5 text-slate-500 hover:text-rose-600"
+                          onClick={() => handleOpenDelete(proj)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -562,24 +538,28 @@ export function ProjectsPage() {
                     >
                       <Eye className="w-4 h-4" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Modifier"
-                      className="p-1.5 text-slate-500 hover:text-amber-600"
-                      onClick={() => handleOpenEdit(proj)}
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Supprimer"
-                      className="p-1.5 text-slate-500 hover:text-rose-600"
-                      onClick={() => handleOpenDelete(proj)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Modifier"
+                        className="p-1.5 text-slate-500 hover:text-amber-600"
+                        onClick={() => handleOpenEdit(proj)}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {role === 'ADMIN' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Supprimer"
+                        className="p-1.5 text-slate-500 hover:text-rose-600"
+                        onClick={() => handleOpenDelete(proj)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -651,7 +631,7 @@ export function ProjectsPage() {
         isOpen={isDetailOpen}
         onClose={() => setIsDetailOpen(false)}
         project={selectedProject}
-        onEdit={(proj) => handleOpenEdit(proj)}
+        onEdit={canEdit ? handleOpenEdit : undefined}
       />
 
       {/* Modale de Confirmation de Suppression */}

@@ -1,3 +1,4 @@
+import { collectPages } from '../../services/collectPages'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { RefreshCw, Upload, Download, Trash2, FileText, ClipboardCheck } from 'lucide-react'
 import {
@@ -69,7 +70,7 @@ function saveBlob(blob, filename) {
   window.URL.revokeObjectURL(url)
 }
 
-export function DeliverablesPage() {
+export function DeliverablesPage({ query = '' }) {
   const toast = useToast()
   const auth = useAuth()
   const user = auth?.user
@@ -78,7 +79,14 @@ export function DeliverablesPage() {
   const canUpload = role === 'STUDENT' || role === 'ADMIN'
   const canReview = role === 'ADMIN' || role === 'SUPERVISOR'
 
-  const [items, setItems] = useState([])
+  const [allItems, setItems] = useState([])
+  const [filter, setFilter] = useState(query)
+  const items = allItems.filter((item) =>
+    [item.originalFilename, item.projectTitle]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  )
   const [projects, setProjects] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -115,9 +123,9 @@ export function DeliverablesPage() {
     setIsLoading(true)
     setError(null)
     try {
-      const result = await deliverableService.getDeliverables()
+      const result = await collectPages((page) => deliverableService.getDeliverables({ page }))
       if (!isMountedRef.current) return
-      setItems(result?.content || [])
+      setItems(result)
     } catch (err) {
       if (!isMountedRef.current) return
       setError(err.message || 'Impossible de charger les livrables.')
@@ -215,7 +223,10 @@ export function DeliverablesPage() {
         comment: reviewComment.trim() || null,
       })
       if (!isMountedRef.current) return
-      toast.success('Livrable évalué', reviewStatus === 'APPROVED' ? 'Livrable validé.' : 'Livrable refusé.')
+      toast.success(
+        'Livrable évalué',
+        reviewStatus === 'APPROVED' ? 'Livrable validé.' : 'Livrable refusé.',
+      )
       setReviewTarget(null)
       await loadDeliverables()
     } catch (err) {
@@ -258,7 +269,8 @@ export function DeliverablesPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Dépôt, versions et validation des livrables de vos projets (20 Mo max : pdf, docx, pptx, zip, md, txt).
+            Dépôt, versions et validation des livrables de vos projets (20 Mo max : pdf, docx, pptx,
+            zip, md, txt).
           </p>
         </div>
         <Button
@@ -270,7 +282,14 @@ export function DeliverablesPage() {
           Actualiser
         </Button>
       </div>
-
+      <input
+        type="search"
+        className="rounded-lg border border-slate-200 bg-white p-3 w-full"
+        placeholder="Rechercher un livrable…"
+        aria-label="Rechercher un livrable"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />{' '}
       {canUpload && (
         <form
           onSubmit={handleUpload}
@@ -295,7 +314,10 @@ export function DeliverablesPage() {
               options={TYPE_OPTIONS}
             />
             <div className="space-y-1.5">
-              <label htmlFor="deliverable-file" className="block text-xs font-semibold text-slate-700 tracking-wide">
+              <label
+                htmlFor="deliverable-file"
+                className="block text-xs font-semibold text-slate-700 tracking-wide"
+              >
                 Fichier
               </label>
               <input
@@ -326,7 +348,6 @@ export function DeliverablesPage() {
           </div>
         </form>
       )}
-
       {error ? (
         <ErrorState title="Chargement impossible" message={error} onRetry={loadDeliverables} />
       ) : isLoading ? (
@@ -362,14 +383,19 @@ export function DeliverablesPage() {
                     <td className="px-4 py-3">
                       <div className="font-semibold text-slate-800">{item.originalFilename}</div>
                       <div className="text-[11px] text-slate-500">
-                        v{item.version} · {formatSize(item.fileSize)} · {formatDate(item.submissionDate)}
+                        v{item.version} · {formatSize(item.fileSize)} ·{' '}
+                        {formatDate(item.submissionDate)}
                       </div>
                       {item.comment && (
-                        <div className="mt-1 text-[11px] text-slate-600 italic">« {item.comment} »</div>
+                        <div className="mt-1 text-[11px] text-slate-600 italic">
+                          « {item.comment} »
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-3 text-slate-700">{typeLabel(item.type)}</td>
-                    <td className="px-4 py-3 text-slate-700">{item.projectTitle || `Projet #${item.projectId}`}</td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {item.projectTitle || `Projet #${item.projectId}`}
+                    </td>
                     <td className="px-4 py-3 text-slate-700">{item.createdBy?.fullName || '—'}</td>
                     <td className="px-4 py-3">
                       <Badge variant={meta.variant} size="sm">
@@ -419,7 +445,6 @@ export function DeliverablesPage() {
           </table>
         </div>
       )}
-
       <Modal
         isOpen={Boolean(reviewTarget)}
         onClose={() => setReviewTarget(null)}
@@ -427,7 +452,12 @@ export function DeliverablesPage() {
         description={reviewTarget?.originalFilename}
         footer={
           <>
-            <Button variant="outline" size="sm" onClick={() => setReviewTarget(null)} disabled={isReviewing}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setReviewTarget(null)}
+              disabled={isReviewing}
+            >
               Annuler
             </Button>
             <Button size="sm" onClick={handleReview} isLoading={isReviewing}>
@@ -448,7 +478,10 @@ export function DeliverablesPage() {
             ]}
           />
           <div className="space-y-1.5">
-            <label htmlFor="review-comment" className="block text-xs font-semibold text-slate-700 tracking-wide">
+            <label
+              htmlFor="review-comment"
+              className="block text-xs font-semibold text-slate-700 tracking-wide"
+            >
               Commentaire {reviewStatus === 'REJECTED' ? '(obligatoire)' : '(optionnel)'}
             </label>
             <textarea
@@ -461,7 +494,6 @@ export function DeliverablesPage() {
           </div>
         </div>
       </Modal>
-
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}

@@ -1,3 +1,9 @@
+import { useSearchParams } from 'react-router-dom'
+function SearchPage({ page: Page }) {
+  const [params] = useSearchParams()
+  const q = params.get('q') || ''
+  return <Page key={q} query={q} />
+}
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { MainLayout } from '../components/layout'
 import { DashboardPage } from '../pages/dashboard'
@@ -33,9 +39,9 @@ export function AppRoutes() {
         {/* Redirection automatique de la racine vers le tableau de bord */}
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects" element={<SearchPage page={ProjectsPage} />} />
         <Route path="tasks" element={<TasksPage />} />
-        <Route path="deliverables" element={<DeliverablesPage />} />
+        <Route path="deliverables" element={<SearchPage page={DeliverablesPage} />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="supervision" element={<SupervisionPage />} />
         <Route path="ai-assistant" element={<AIAssistantPage />} />

@@ -21,6 +21,7 @@ export function getPool() {
       queueLimit: 0,
       multipleStatements: true,
       timezone: 'Z',
+      allowPublicKeyRetrieval: env.db.allowPublicKeyRetrieval,
     })
   }
   return pool

@@ -18,8 +18,8 @@ describe('Layout and Navigation System - Phase 3', () => {
         firstName: 'Mohamed',
         lastName: 'El Amrani',
         email: 'mohamed@student.universite.ma',
-        role: 'STUDENT',
-      })
+        role: 'SUPERVISOR',
+      }),
     )
   })
 
@@ -36,7 +36,7 @@ describe('Layout and Navigation System - Phase 3', () => {
             <AppRoutes />
           </AuthProvider>
         </ToastProvider>
-      </MemoryRouter>
+      </MemoryRouter>,
     )
   }
 
@@ -64,7 +64,7 @@ describe('Layout and Navigation System - Phase 3', () => {
     expect(aiLinks.length).toBeGreaterThan(0)
 
     // Vérification du contenu du Dashboard
-    expect(screen.getByText(/Bonjour Mohamed/i)).toBeInTheDocument()
+    expect(screen.getByText(/Bonjour, Mohamed/i)).toBeInTheDocument()
 
     await waitFor(() => {
       expect(screen.getByText('Total Projets')).toBeInTheDocument()
@@ -87,6 +87,19 @@ describe('Layout and Navigation System - Phase 3', () => {
     expect(items.length).toBeGreaterThan(0)
   })
 
+  it('refuse la gestion des utilisateurs à un encadrant par URL directe', () => {
+    renderWithProviders(['/users'])
+    expect(screen.getByText('Accès refusé')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Utilisateurs' })).not.toBeInTheDocument()
+  })
+  it('masque la création de projets aux étudiants', async () => {
+    const user = JSON.parse(localStorage.getItem('pfe_user'))
+    localStorage.setItem('pfe_user', JSON.stringify({ ...user, role: 'STUDENT' }))
+    renderWithProviders(['/projects'])
+    await screen.findAllByText(/Plateforme PFE avec CI\/CD/i)
+    expect(screen.queryByRole('button', { name: /Nouveau Projet/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Utilisateurs' })).not.toBeInTheDocument()
+  })
   it('affiche la page 404 lors de la navigation vers une URL inconnue', () => {
     renderWithProviders(['/une-route-inexistante'])
 

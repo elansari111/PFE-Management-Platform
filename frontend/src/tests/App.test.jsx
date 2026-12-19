@@ -15,8 +15,8 @@ describe('App Smoke Test - Phase 3', () => {
         firstName: 'Mohamed',
         lastName: 'El Amrani',
         email: 'mohamed@student.universite.ma',
-        role: 'STUDENT',
-      })
+        role: 'SUPERVISOR',
+      }),
     )
   })
 
@@ -29,7 +29,7 @@ describe('App Smoke Test - Phase 3', () => {
     render(
       <BrowserRouter>
         <App />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     // Vérification de la marque (présente dans Sidebar desktop + mobile drawer)
@@ -37,7 +37,7 @@ describe('App Smoke Test - Phase 3', () => {
     expect(brandTitles.length).toBeGreaterThan(0)
 
     // Vérification du message de bienvenue du Dashboard
-    expect(screen.getByText(/Bonjour Mohamed/i)).toBeInTheDocument()
+    expect(screen.getByText(/Bonjour, Mohamed/i)).toBeInTheDocument()
 
     // Vérification des 4 cartes statistiques calculées
     await waitFor(() => {

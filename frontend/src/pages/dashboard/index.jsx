@@ -66,7 +66,9 @@ export function DashboardPage() {
     try {
       const [data, notifs] = await Promise.all([
         projectService.getDashboardStats(),
-        isMockEnabled() ? Promise.resolve([]) : notificationService.getAll(false).catch(() => []),
+        isMockEnabled()
+          ? Promise.resolve([])
+          : notificationService.list({ unreadOnly: false }).catch(() => []),
       ])
       setStats(data)
       setRecentNotifications(Array.isArray(notifs) ? notifs.slice(0, 5) : [])

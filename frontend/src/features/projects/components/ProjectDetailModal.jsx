@@ -1,3 +1,4 @@
+import { useState, useEffect, useCallback } from 'react'
 import {
   Calendar,
   Users,
@@ -5,11 +6,73 @@ import {
   FileText,
   Clock,
   FolderGit2,
+  UserPlus,
+  Trash2,
 } from 'lucide-react'
-import { Modal, Button, Badge } from '../../../components/ui'
+import { Modal, Button, Badge, Select, useToast } from '../../../components/ui'
+import { useAuth } from '../../../context/useAuth'
+import { isMockEnabled } from '../../../mocks'
+import { projectService } from '../projectService'
+import { userService } from '../../users/userService'
 
 export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
+  const { user } = useAuth()
+  const toast = useToast()
+  const canManageMembers =
+    !isMockEnabled() && (user?.role === 'ADMIN' || user?.role === 'SUPERVISOR')
+
+  const [members, setMembers] = useState([])
+  const [availableUsers, setAvailableUsers] = useState([])
+  const [selectedUserId, setSelectedUserId] = useState('')
+  const [loadingMembers, setLoadingMembers] = useState(false)
+
+  const fetchMembers = useCallback(async () => {
+    if (!project?.id || isMockEnabled()) return
+    setLoadingMembers(true)
+    try {
+      const list = await projectService.getProjectMembers(project.id)
+      setMembers(Array.isArray(list) ? list : [])
+    } catch {
+      setMembers([])
+    } finally {
+      setLoadingMembers(false)
+    }
+  }, [project?.id])
+
+  useEffect(() => {
+    if (!isOpen || !project?.id) return
+    fetchMembers()
+    if (canManageMembers) {
+      userService
+        .getAllUsers({ size: 100 })
+        .then((res) => setAvailableUsers(res?.content || []))
+        .catch(() => setAvailableUsers([]))
+    }
+  }, [isOpen, project?.id, canManageMembers, fetchMembers])
+
   if (!project) return null
+
+  const handleAddMember = async () => {
+    if (!selectedUserId) return
+    try {
+      await projectService.addProjectMember(project.id, Number(selectedUserId))
+      toast.success('Membre ajouté au projet.')
+      setSelectedUserId('')
+      await fetchMembers()
+    } catch (err) {
+      toast.error(err?.message || 'Impossible d’ajouter ce membre.')
+    }
+  }
+
+  const handleRemoveMember = async (userId) => {
+    try {
+      await projectService.removeProjectMember(project.id, userId)
+      toast.success('Membre retiré du projet.')
+      await fetchMembers()
+    } catch (err) {
+      toast.error(err?.message || 'Impossible de retirer ce membre.')
+    }
+  }
 
   const statusVariant = (status) => {
     switch (status) {
@@ -168,6 +231,80 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
             </div>
           </div>
         </div>
+
+        {/* Membres du projet */}
+        {!isMockEnabled() && (
+          <div className="space-y-3">
+            <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              Membres du projet ({members.length})
+            </h5>
+            {canManageMembers && (
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <Select
+                    value={selectedUserId}
+                    onChange={(e) => setSelectedUserId(e.target.value)}
+                  >
+                    <option value="">Ajouter un étudiant ou encadrant...</option>
+                    {availableUsers
+                      .filter((u) => !members.some((m) => m.userId === u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.firstName} {u.lastName} ({u.role})
+                        </option>
+                      ))}
+                  </Select>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  leftIcon={<UserPlus className="w-4 h-4" />}
+                  disabled={!selectedUserId}
+                  onClick={handleAddMember}
+                >
+                  Ajouter
+                </Button>
+              </div>
+            )}
+            {loadingMembers ? (
+              <p className="text-xs text-slate-400">Chargement des membres...</p>
+            ) : members.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">Aucun membre assigné pour le moment.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {members.map((m) => (
+                  <div
+                    key={m.userId}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold text-slate-800">
+                        {m.firstName} {m.lastName}
+                      </span>{' '}
+                      <span className="text-slate-400">({m.email})</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" size="sm">
+                        {m.role}
+                      </Badge>
+                      {canManageMembers && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMember(m.userId)}
+                          className="text-rose-500 hover:text-rose-700 p-1"
+                          aria-label="Retirer le membre"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   )

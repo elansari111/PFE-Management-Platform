@@ -1,3 +1,4 @@
+import { collectPages } from '../../services/collectPages'
 import apiClient from '../../services/apiClient'
 import { isMockEnabled, projectMockService } from '../../mocks'
 
@@ -35,25 +36,24 @@ export const projectService = {
       params.status = status
     }
 
-    const response = await apiClient.get('/projects', { params })
-    let data = response.data
-
-    // Si une recherche textuelle est demandée et non prise en charge nativement par l'API
-    if (search && search.trim() && Array.isArray(data.content)) {
-      const q = search.trim().toLowerCase()
-      const filtered = data.content.filter(
-        (p) =>
-          p.title?.toLowerCase().includes(q) ||
-          p.description?.toLowerCase().includes(q)
+    if (search.trim()) {
+      const list = await collectPages((index) =>
+        this.getProjects({ ...params, page: index, size: 100 }),
       )
-      data = {
-        ...data,
-        content: filtered,
-        totalElements: filtered.length,
+      const term = search.trim().toLowerCase()
+      const results = list.filter((p) =>
+        [p.title, p.description].join(' ').toLowerCase().includes(term),
+      )
+      return {
+        content: results.slice(page * size, (page + 1) * size),
+        totalElements: results.length,
+        totalPages: Math.ceil(results.length / size),
+        pageNumber: page,
+        pageSize: size,
       }
     }
-
-    return data
+    const response = await apiClient.get('/projects', { params })
+    return response.data
   },
 
   /**
@@ -124,46 +124,11 @@ export const projectService = {
    * Calcule les métriques globales pour le tableau de bord
    */
   async getDashboardStats() {
-    if (isMockEnabled()) {
-      const all = await projectMockService.getAllProjects({ size: 100 })
-      const list = all.content || []
-
-      const total = all.totalElements || list.length
-      const inProgress = list.filter((p) => p.status === 'IN_PROGRESS').length
-      const approved = list.filter((p) => p.status === 'APPROVED').length
-      const pending = list.filter((p) => p.status === 'PENDING').length
-      const proposed = list.filter((p) => p.status === 'PROPOSED').length
-      const completed = list.filter((p) => p.status === 'COMPLETED').length
-      const archived = list.filter((p) => p.status === 'ARCHIVED').length
-
-      const distribution = [
-        { name: 'En cours', status: 'IN_PROGRESS', count: inProgress, color: '#1E3A8A' },
-        { name: 'Validés', status: 'APPROVED', count: approved, color: '#0DAD98' },
-        { name: 'En attente', status: 'PENDING', count: pending, color: '#F59E0B' },
-        { name: 'Proposés', status: 'PROPOSED', count: proposed, color: '#64748B' },
-        { name: 'Terminés', status: 'COMPLETED', count: completed, color: '#10B981' },
-        { name: 'Archivés', status: 'ARCHIVED', count: archived, color: '#94A3B8' },
-      ]
-
-      return {
-        total,
-        inProgress,
-        approved,
-        pending,
-        proposed,
-        completed,
-        archived,
-        distribution,
-        recentProjects: list.slice(0, 5),
-        isMock: true,
-      }
-    }
-
-    // Mode API Réel : récupération du premier lot
     try {
-      const pageData = await this.getProjects({ page: 0, size: 50, sortBy: 'createdAt', direction: 'DESC' })
-      const list = pageData.content || []
-      const total = pageData.totalElements || list.length
+      const list = await collectPages((page) =>
+        this.getProjects({ page, size: 50, sortBy: 'createdAt', direction: 'DESC' }),
+      )
+      const total = list.length
 
       const inProgress = list.filter((p) => p.status === 'IN_PROGRESS').length
       const approved = list.filter((p) => p.status === 'APPROVED').length
@@ -191,7 +156,7 @@ export const projectService = {
         archived,
         distribution,
         recentProjects: list.slice(0, 5),
-        isMock: false,
+        isMock: isMockEnabled(),
       }
     } catch {
       // En cas de backend éteint en mode API, retour de structure vide sans bloquer
@@ -210,7 +175,24 @@ export const projectService = {
       }
     }
   },
+
+  async getProjectMembers(projectId) {
+    if (isMockEnabled()) return []
+    const response = await apiClient.get(`/projects/${projectId}/members`)
+    return response.data
+  },
+
+  async addProjectMember(projectId, userId) {
+    if (isMockEnabled()) return null
+    const response = await apiClient.post(`/projects/${projectId}/members`, { userId })
+    return response.data
+  },
+
+  async removeProjectMember(projectId, userId) {
+    if (isMockEnabled()) return true
+    await apiClient.delete(`/projects/${projectId}/members/${userId}`)
+    return true
+  },
 }
 
 export default projectService
-

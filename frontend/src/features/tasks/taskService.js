@@ -16,6 +16,23 @@ export const taskService = {
   },
 
   /**
+   * Créer une tâche (POST /tasks) — réservé aux rôles ADMIN et SUPERVISOR.
+   */
+  async createTask(taskData) {
+    const response = await apiClient.post('/tasks', taskData)
+    return response.data
+  },
+
+  /**
+   * Lister les membres d'un projet (GET /projects/{id}/members),
+   * utilisé pour choisir la personne assignée.
+   */
+  async getProjectMembers(projectId) {
+    const response = await apiClient.get(`/projects/${projectId}/members`)
+    return response.data
+  },
+
+  /**
    * Changer le statut d'une tâche (PATCH /tasks/{id}/status)
    */
   async updateTaskStatus(id, status) {

@@ -78,7 +78,7 @@ apiClient.interceptors.response.use(
     } else if (error.code === 'ECONNABORTED') {
       formattedError.message = 'Délai d’attente dépassé (timeout).'
     } else if (!error.response) {
-      formattedError.message = 'Impossible de contacter le serveur backend (vérifiez que Spring Boot est démarré).'
+      formattedError.message = 'Impossible de contacter le serveur backend (vérifiez que le serveur Express.js est démarré).'
     }
 
     return Promise.reject(formattedError)

@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import apiClient from '../services/apiClient'
 import { isMockEnabled } from '../mocks'
 import { AuthContext } from './auth-context'
@@ -100,6 +100,15 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser)
+    try {
+      localStorage.setItem('pfe_user', JSON.stringify(updatedUser))
+    } catch {
+      // Ignorer
+    }
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -110,13 +119,10 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  return useContext(AuthContext)
 }

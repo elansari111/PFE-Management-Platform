@@ -42,9 +42,9 @@ export function ModulePlaceholder({
 
         <CardContent className="p-6 sm:p-8 space-y-6">
           <div className="rounded-xl p-4 bg-blue-50/50 border border-blue-100 text-xs text-blue-900 leading-relaxed">
-            <strong>Note d&apos;avancement :</strong> Ce module fait partie de l&apos;architecture globale
-            validée. L&apos;interface et les contrats API associés seront développés lors des étapes
-            suivantes conformément à la feuille de route Agile de l&apos;équipe.
+            <strong>Note d&apos;avancement :</strong> Ce module fait partie de l&apos;architecture
+            globale validée. L&apos;interface et les contrats API associés seront développés lors
+            des étapes suivantes conformément à la feuille de route Agile de l&apos;équipe.
           </div>
 
           {expectedFeatures.length > 0 && (
@@ -67,7 +67,7 @@ export function ModulePlaceholder({
           )}
 
           <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between">
-            <span className="text-xs text-slate-400">PFE Management Platform &bull; Sprint 2</span>
+            <span className="text-xs text-slate-400">PFE Platform</span>
             <Link to="/dashboard">
               <Button variant="primary" size="sm">
                 Retour au Tableau de bord
@@ -81,4 +81,3 @@ export function ModulePlaceholder({
 }
 
 export default ModulePlaceholder
-

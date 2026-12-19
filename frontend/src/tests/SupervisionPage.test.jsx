@@ -25,7 +25,7 @@ vi.mock('../features/supervision', () => ({
 
 vi.mock('../features/projects', () => ({
   projectService: {
-    getAllProjects: (...args) => mockGetAllProjects(...args),
+    getProjects: (...args) => mockGetAllProjects(...args),
   },
 }))
 

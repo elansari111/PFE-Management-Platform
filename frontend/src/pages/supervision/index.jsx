@@ -90,7 +90,7 @@ export function SupervisionPage() {
         supervisionService.getSupervisors(),
         supervisionService.getMeetings(),
         supervisionService.getEvaluations(),
-        projectService.getAllProjects({ size: 100 }),
+        projectService.getProjects({ size: 100 }),
       ])
       setSupervisors(supList)
       setMeetings(meetList)

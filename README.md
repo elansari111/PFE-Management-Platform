@@ -1,153 +1,67 @@
 [![CI - Pipeline Globale](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/ci.yml)
 [![DevSecOps - Security](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/security.yml/badge.svg)](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/security.yml)
+[![DevSecOps - SonarQube](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/sonar.yml/badge.svg)](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/sonar.yml)
+[![DevSecOps - OWASP ZAP](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/zap.yml/badge.svg)](https://github.com/elansari111/PFE-Management-Platform/actions/workflows/zap.yml)
 
-Plateforme collaborative et sécurisée dédiée à la gestion complète des Projets de Fin d'Études (PFE) : soumission des sujets, affectation, suivi des livrables et soutenances.
+# PFE Management Platform
 
----
-
-## 👥 Équipe de Développement
-Projet académique réalisé par une équipe de 4 développeurs :
-- **Yassine El Ansari** (Branche : `dev-yassine`)
-- **Safia** (Branche : `dev-safia`)
-- **Salma** (Branche : `dev-salma`)
-- **Mohamed (Simo)** (Branche : `dev-simo`)
+Plateforme collaborative et sécurisée dédiée à la gestion des Projets de Fin d'Études (PFE) : projets, membres, tâches (Kanban), livrables versionnés, notifications, suivi par les encadrants (réunions et évaluations). Projet de groupe du module **Projet Tutoré et DevOps**.
 
 ---
 
-## ⚙️ Intégration Continue Globale (CI/CD)
+## 👥 Équipe de développement
 
-Le projet dispose d'une pipeline d'intégration continue unifiée sous GitHub Actions :
-- **Fichier de workflow** : `.github/workflows/ci.yml`
-- **Rôle de la CI** : Valider automatiquement et en parallèle la conformité du **Backend (Spring Boot)** et du **Frontend (React)** sur chaque proposition de code.
-- **Événements déclencheurs** :
-  - `push` sur la branche `main`.
-  - `pull_request` vers `main`.
-  - `workflow_dispatch` (déclenchement manuel via GitHub).
+Projet académique réalisé par une équipe de 4 personnes :
 
-### Architecture des Jobs parallèles :
+- **Yassine El Ansari** (`elansari111`)
+- **Safia**
+- **Salma**
+- **Mohamed (Simo)**
+
+---
+
+## 🧱 Architecture et technologies
+
+| Couche | Technologies |
+|---|---|
+| Frontend | React 18, Vite, Tailwind CSS, React Router, Axios, React Hook Form, Zod ; servi par Nginx |
+| Backend | Node.js 20, Express 4, JWT (`jsonwebtoken`), `bcryptjs`, Zod, Multer (dépôt de fichiers), Swagger UI |
+| Base de données | MySQL 8.4 ; migrations SQL versionnées dans `backend/db/migrations` (`V1` à `V7`), appliquées au démarrage du backend |
+| Conteneurisation | Docker et Docker Compose |
+| CI/CD | GitHub Actions (CI, sécurité, SonarQube, OWASP ZAP, CD vers GHCR) |
+| Monitoring | Prometheus, Alertmanager, Grafana, node-exporter, cAdvisor, Loki, Promtail |
 
 ```mermaid
-flowchart TD
-    Trigger([Push / PR vers main]) --> BackendJob[Job 1 : Backend CI]
-    Trigger --> FrontendJob[Job 2 : Frontend CI]
-    BackendJob -->|Compilation & JUnit 5 Tests| Gate[Job 3 : Global CI Gate]
-    FrontendJob -->|TypeCheck, Lint, Build| Gate
-    Gate --> Status{Validation Globale}
-```
-
-1. **Job 1 : Backend CI (`backend-ci`)**
-   - Environnement : `ubuntu-latest`, JDK 21 (Temurin) avec cache Maven.
-   - Exécution : `./mvnw -B clean verify`.
-   - Tests JUnit 5 avec base isolée H2 (aucun conteneur MySQL externe nécessaire pendant les tests unitaires).
-   - Publication des rapports Surefire (`backend-surefire-reports`) et de l'archive JAR (`backend-jar`).
-
-2. **Job 2 : Frontend CI (`frontend-ci`)**
-   - Environnement : `ubuntu-latest`, Node.js LTS (20.x) avec cache `npm`.
-   - Détection automatique de l'état d'avancement du dossier `frontend/` (compatible avec les branches des membres pendant l'initialisation React).
-   - Dès initialisation : installation dépendances (`npm ci`), vérification des types TypeScript (`tsc --noEmit`), linter ESLint, exécution des tests et build de production.
-   - Publication des livrables de production (`frontend-build`).
-
-3. **Job 3 : Global CI Gate (`ci-status-check`)**
-   - Sert de verrou global unique pour les **règles de protection de branche GitHub** (`Branch protection rules` sur `main`).
-   - Bloque la fusion si le backend ou le frontend présente une anomalie.
-
----
-
-### Exécution locale des vérifications :
-
-```powershell
-# Vérification Backend :
-cd backend
-.\mvnw.cmd -B clean verify
-
-# Vérification Frontend (dès package.json présent) :
-cd frontend
-npm test
-npm run build
+flowchart LR
+    U([Navigateur]) --> F[Frontend React + Nginx :3000]
+    F -->|API REST /api/v1| B[Backend Express :8080]
+    B --> D[(MySQL 8.4)]
+    B -->|/actuator/prometheus| P[Prometheus :9090]
+    N[node-exporter] --> P
+    C[cAdvisor] --> P
+    P --> A[Alertmanager :9093]
+    P --> G[Grafana :3001]
+    L[Loki] --> G
+    PT[Promtail] -->|logs des conteneurs| L
 ```
 
 ---
 
+## 🚀 Démarrage rapide
 
----
+### Prérequis
 
-## 🔐 Sécurité & Authentification (JWT & RBAC)
-
-La plateforme intègre une sécurité complète basée sur des tokens JWT signés (HMAC SHA-256) :
-- **Inscription (POST /api/v1/auth/register)** : Inscription publique sécurisée, rôle STUDENT attribué obligatoirement par défaut pour prévenir toute escalade de privilèges.
-- **Connexion (POST /api/v1/auth/login)** : Authentification par email/mot de passe avec hashage BCrypt et génération d'un Bearer token JWT stateless.
-- **Profil connecté (GET /api/v1/auth/me)** : Récupération des informations de profil via le header Authorization: Bearer <token>.
-- **Contrôle d'accès par rôle (RBAC)** : Prise en charge des rôles ADMIN, SUPERVISOR, STUDENT.
-- **Zéro fuite d'identifiants** : Les mots de passe et hashs ne sont jamais exposés dans les réponses API.
-
----
-
-## 📡 Documentation API (Swagger / OpenAPI 3)
-
-L'API REST est entièrement documentée et explorable de manière interactive :
-- **Swagger UI** : [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
-- **Spécification OpenAPI v3 (JSON)** : [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
-- **Actuator Health / Monitoring** : [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health)
-
-Endpoints principaux disponibles :
-| Domaine | Méthode | URL | Description | Accès |
-|---|:---:|---|---|:---:|
-| **Auth** | POST | /api/v1/auth/register | Inscription d'un compte étudiant | Public |
-| **Auth** | POST | /api/v1/auth/login | Connexion et obtention du token JWT | Public |
-| **Auth** | GET | /api/v1/auth/me | Consultation de son profil utilisateur | Authentifié (JWT) |
-| **Projects** | GET | /api/v1/projects | Liste paginée avec filtres et tris | Public |
-| **Projects** | GET | /api/v1/projects/{id} | Détail d'un projet PFE | Public |
-| **Projects** | POST | /api/v1/projects | Création d'un nouveau projet PFE | Authentifié (JWT) |
-| **Projects** | PUT | /api/v1/projects/{id} | Mise à jour complète d'un projet | Authentifié (JWT) |
-| **Projects** | DELETE | /api/v1/projects/{id} | Suppression d'un projet | Authentifié (JWT) |
-
-## 📁 Structure du Projet
-
-```text
-PFE-Management-Platform/
-├── frontend/             # Application cliente (UI / Dashboard)
-├── backend/              # API serveur et logique métier
-├── .github/
-│   └── workflows/        # Pipelines GitHub Actions (CI & Sécurité)
-├── .gitignore            # Fichiers et dossiers ignorés par Git
-├── .env.example          # Modèle de variables d'environnement
-└── README.md             # Documentation du projet
-```
-
----
-
-## 🔄 Workflow Git Collaboratif
-
-1. **Branches principales** :
-   - `main` : Version stable et prête pour la production.
-   - `develop` : Branche commune d'intégration.
-2. **Branches personnelles** :
-   - `dev-yassine`, `dev-safia`, `dev-salma`, `dev-simo`.
-3. **Cycle de développement** :
-   - Chaque développeur travaille sur sa branche personnelle.
-   - Synchronisation régulière avec `develop` :
-     ```bash
-     git checkout develop
-     git pull origin develop
-     git checkout dev-votre-nom
-     git merge develop
-     ```
-   - Création d'une **Pull Request vers `develop`**.
-   - Exécution automatique des vérifications CI/CD.
-   - Revue et validation par un autre membre de l'équipe avant merge.
-   - `develop` est ensuite fusionnée dans `main` pour les versions stables.
-
----
-
-## 🚀 Démarrage Rapide
+Docker Desktop (ou Docker Engine + Compose v2) et Git.
 
 ### 1. Cloner le dépôt
+
 ```bash
 git clone https://github.com/elansari111/PFE-Management-Platform.git
 cd PFE-Management-Platform
 ```
 
 ### 2. Configurer les variables d'environnement
+
 ```bash
 # Windows (PowerShell) :
 Copy-Item .env.example .env
@@ -156,4 +70,185 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-> **Important** : Ne jamais commiter le fichier `.env` résultant.
+Ouvrir `.env` et remplacer **toutes** les valeurs d'exemple (mots de passe MySQL, `JWT_SECRET`). `JWT_SECRET` doit faire au moins 32 caractères, par exemple :
+
+```bash
+openssl rand -base64 48
+```
+
+| Variable | Rôle |
+|---|---|
+| `MYSQL_ROOT_PASSWORD`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | Base de données MySQL |
+| `JWT_SECRET`, `JWT_EXPIRATION_MS` | Signature et durée de validité des jetons JWT (24 h par défaut) |
+| `CORS_ALLOWED_ORIGINS` | Origine du frontend autorisée par l'API |
+| `FRONTEND_API_URL` | URL de l'API vue par le navigateur (injectée au build du frontend) |
+| `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Compte Grafana (facultatif, `admin` / `admin` par défaut) |
+
+> **Important** : ne jamais commiter le fichier `.env`.
+
+### 3. Lancer l'application
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+Attendre que `pfe-backend` et `pfe-frontend` soient `healthy`.
+
+### 4. Accès
+
+| Service | URL |
+|---|---|
+| Application | http://localhost:3000 |
+| API (Swagger UI) | http://localhost:8080/swagger-ui.html |
+| Spécification OpenAPI | http://localhost:8080/v3/api-docs |
+| Santé du backend | http://localhost:8080/actuator/health |
+| Prometheus | http://localhost:9090 |
+| Alertmanager | http://localhost:9093 |
+| Grafana | http://localhost:3001 |
+
+### 5. Comptes de démonstration (environnement local uniquement)
+
+Créés par la migration `V3` ; mot de passe : `Password123!`.
+
+| Rôle | Email |
+|---|---|
+| Administrateur | `admin@pfe.local` |
+| Encadrant | `supervisor@pfe.local` |
+| Étudiant | `student@pfe.local` |
+
+> Ces comptes ne doivent pas exister en production : changer leurs mots de passe ou les supprimer avant tout déploiement.
+
+Pour arrêter l'application : `docker compose down` (ajouter `-v` pour supprimer aussi les données).
+
+---
+
+## 🔐 Sécurité et rôles (JWT et RBAC)
+
+- Authentification par jeton **JWT** (`Authorization: Bearer <jeton>`), mots de passe hachés avec **bcrypt**, aucun mot de passe renvoyé par l'API.
+- L'inscription publique crée toujours un compte **STUDENT** : les rôles `SUPERVISOR` et `ADMIN` sont attribués par un administrateur.
+- Trois rôles : `ADMIN`, `SUPERVISOR`, `STUDENT`.
+
+| Action | ADMIN | SUPERVISOR | STUDENT |
+|---|:---:|:---:|:---:|
+| Consulter projets, tâches, livrables, notifications | ✅ | ✅ | ✅ (ses projets) |
+| Créer ou modifier un projet | ✅ | ✅ | ❌ |
+| Supprimer un projet | ✅ | ❌ | ❌ |
+| Ajouter ou retirer un membre | ✅ | ✅ | ❌ |
+| Créer, modifier, supprimer une tâche | ✅ | ✅ | ❌ |
+| Changer le statut d'une tâche | ✅ | ✅ | ✅ |
+| Déposer un livrable | ✅ | ✅ | ✅ |
+| Valider ou refuser un livrable | ✅ | ✅ | ❌ |
+| Planifier réunions et évaluations | ✅ | ✅ | ❌ |
+| Lister les utilisateurs | ✅ | ✅ | ❌ |
+| Créer un utilisateur, changer rôle ou activation | ✅ | ❌ | ❌ |
+
+---
+
+## 📡 API REST (`/api/v1`)
+
+Documentation interactive : **Swagger UI** (`/swagger-ui.html`).
+
+| Module | Endpoints principaux |
+|---|---|
+| Authentification | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/me`, `PUT /auth/me/password` |
+| Projets | `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}` |
+| Membres | `GET/POST /projects/{id}/members`, `DELETE /projects/{id}/members/{userId}` |
+| Tâches | `GET/POST /tasks`, `GET/PUT/DELETE /tasks/{id}`, `PATCH /tasks/{id}/status` |
+| Livrables | `POST/GET /deliverables`, `GET /deliverables/{id}/download`, `PATCH /deliverables/{id}/review`, `DELETE /deliverables/{id}` |
+| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all`, `DELETE /notifications/{id}` |
+| Supervision | `GET /supervision/supervisors`, `GET/POST /supervision/meetings`, `PATCH/DELETE /supervision/meetings/{id}`, `GET/POST /supervision/evaluations` |
+| Utilisateurs | `GET/POST /users`, `PATCH /users/{id}/role`, `PATCH /users/{id}/active` |
+
+Des notifications sont créées automatiquement : tâche assignée, livrable validé ou refusé, ajout à un projet.
+
+---
+
+## ⚙️ Intégration continue et DevSecOps (GitHub Actions)
+
+| Workflow | Fichier | Rôle |
+|---|---|---|
+| CI | `ci.yml` | Backend (npm ci, ESLint, tests Vitest) et frontend (npm ci, ESLint, tests, build) en parallèle, puis verrou global `ci-status-check` |
+| Sécurité | `security.yml` | Recherche de secrets (TruffleHog), Trivy sur le code et sur les images Docker (échec en cas de faille `CRITICAL`) |
+| Qualité | `sonar.yml` | Analyse SonarQube du backend et du frontend, avec Quality Gate |
+| DAST | `zap.yml` | Scan dynamique OWASP ZAP (frontend et API via OpenAPI) |
+| CD | `cd.yml` | Construction et publication des images sur GHCR, puis déploiement SSH (voir `docs/DEPLOIEMENT.md`) |
+
+```mermaid
+flowchart TD
+    T([Push / Pull Request]) --> B[backend-ci]
+    T --> F[frontend-ci]
+    B --> G[ci-status-check]
+    F --> G
+    T --> S[security.yml : secrets + Trivy]
+    T --> Q[sonar.yml : SonarQube]
+    T --> Z[zap.yml : OWASP ZAP]
+```
+
+### Exécution locale des vérifications
+
+```bash
+# Backend
+cd backend
+npm ci
+npm run lint
+npm test
+
+# Frontend
+cd frontend
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+---
+
+## 📈 Monitoring et observabilité
+
+- **Prometheus** collecte les métriques du backend (`/actuator/prometheus`), de l'hôte (node-exporter) et des conteneurs (cAdvisor).
+- **Alertmanager** reçoit 5 règles d'alerte (`monitoring/prometheus/alert-rules.yml`) : backend indisponible, CPU > 80 %, mémoire > 85 %, disque < 15 %, taux d'erreurs 5xx > 5 %.
+- **Loki** et **Promtail** centralisent les logs des conteneurs, consultables dans **Grafana** (Explore, source Loki, par exemple `{service="backend"}`).
+- Dashboards Grafana importés depuis grafana.com : *Node Exporter Full* (ID 1860) et *cAdvisor* (ID 14282).
+
+---
+
+## 🚢 Déploiement continu
+
+Le guide complet (préparation du serveur, secrets GitHub, rollback) est dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md). Le fichier `docker-compose.prod.yml` utilise les images publiées sur GHCR.
+
+---
+
+## 📁 Structure du projet
+
+```text
+PFE-Management-Platform/
+├── backend/                     # API Express (src/routes, middleware, services, config)
+│   ├── db/migrations/           # Migrations SQL V1 à V7
+│   ├── tests/                   # Tests Vitest + Supertest
+│   └── Dockerfile
+├── frontend/                    # Application React (Vite)
+│   ├── src/                     # pages, features, components, tests
+│   ├── nginx.conf
+│   └── Dockerfile
+├── monitoring/                  # Prometheus, Alertmanager, Grafana, Loki, Promtail
+├── docs/                        # Guide de déploiement, assistant IA de suivi de stage
+├── scripts/                     # Données de démonstration
+├── .github/workflows/           # CI, sécurité, SonarQube, ZAP, CD
+├── docker-compose.yml           # Environnement local complet
+├── docker-compose.prod.yml      # Déploiement (images GHCR)
+├── docker-compose.sonar.yml     # SonarQube local (facultatif)
+├── ETAT_AVANCEMENT.md           # État d'avancement du projet
+└── .env.example                 # Modèle des variables d'environnement
+```
+
+---
+
+## 🔄 Workflow Git collaboratif
+
+1. `main` : branche stable, alimentée uniquement par Pull Requests.
+2. Chacun travaille sur sa branche (`dev-<prénom>` ou `feat/<fonctionnalité>`).
+3. Avant de commencer : `git fetch --all`, puis `git merge origin/main` dans sa branche.
+4. Ouvrir une **Pull Request vers `main`** : la CI, les scans de sécurité, SonarQube et ZAP s'exécutent automatiquement.
+5. Fusionner uniquement quand tous les contrôles sont verts, après relecture par un autre membre.
+6. Ne jamais commiter `.env`, `node_modules` ni les fichiers de build.

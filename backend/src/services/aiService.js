@@ -1,0 +1,221 @@
+import { env } from '../config/env.js'
+
+const SYSTEM_PROMPT = `Tu es "AI Encadrant", l'assistant méthodologique de la plateforme PFE Management.
+Règles strictes :
+- Tu accompagnes l'étudiant et l'encadrant dans l'organisation, la rédaction du rapport, la préparation de soutenance et le suivi des tâches.
+- Tu ne valides jamais seul un sujet, un livrable ou une note. Rappelle si besoin que les décisions restent humaines.
+- Base-toi uniquement sur les données réelles du projet fournies dans le contexte. N'invente pas de faits.
+- Réponds en français, de manière claire, structurée et concise.`
+
+async function callGroq(messages) {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${env.ai.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: env.ai.model || 'llama-3.3-70b-versatile',
+      messages,
+      temperature: 0.4,
+      max_tokens: 900,
+    }),
+  })
+  if (!res.ok) {
+    const errText = await res.text()
+    throw new Error(`Groq API error (${res.status}): ${errText}`)
+  }
+  const data = await res.json()
+  return data.choices?.[0]?.message?.content || ''
+}
+
+async function callOpenRouter(messages) {
+  const res = await fetch('https://api.openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${env.ai.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: env.ai.model || 'meta-llama/llama-3.3-70b-instruct:free',
+      messages,
+      temperature: 0.4,
+      max_tokens: 900,
+    }),
+  })
+  if (!res.ok) {
+    const errText = await res.text()
+    throw new Error(`OpenRouter API error (${res.status}): ${errText}`)
+  }
+  const data = await res.json()
+  return data.choices?.[0]?.message?.content || ''
+}
+
+async function callGemini(messages) {
+  const model = env.ai.model || 'gemini-2.0-flash'
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.ai.apiKey}`
+  const promptText = messages.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n')
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: promptText }] }],
+    }),
+  })
+  if (!res.ok) {
+    const errText = await res.text()
+    throw new Error(`Gemini API error (${res.status}): ${errText}`)
+  }
+  const data = await res.json()
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || ''
+}
+
+function buildFallbackReply(context, mode, userMessage) {
+  const { project, tasks, deliverables, meetings } = context
+  const todoTasks = tasks.filter((t) => t.status === 'TODO' || t.status === 'IN_PROGRESS')
+  const blockedTasks = tasks.filter((t) => t.status === 'BLOCKED')
+  const doneTasks = tasks.filter((t) => t.status === 'DONE')
+
+  if (!project) {
+    return `Aucun projet spécifique n'est sélectionné. Sélectionnez un projet PFE pour obtenir un suivi personnalisé (tâches, livrables, réunions et préparation de soutenance).`
+  }
+
+  switch (mode) {
+    case 'summary':
+      return [
+        `### Résumé du projet : ${project.title}`,
+        `- **Statut** : ${project.status}`,
+        `- **Tâches** : ${doneTasks.length} terminée(s), ${todoTasks.length} en cours/à faire, ${blockedTasks.length} bloquée(s).`,
+        `- **Livrables** : ${deliverables.length} déposé(s).`,
+        `- **Réunions** : ${meetings.length} planifiée(s) ou réalisée(s).`,
+        todoTasks.length > 0
+          ? `\n**Prochaine action conseillée** : prioriser « ${todoTasks[0].title} » (${todoTasks[0].priority}).`
+          : '\n**Prochaine action conseillée** : planifier les prochaines tâches ou déposer un livrable.',
+      ].join('\n')
+
+    case 'report_plan':
+      return [
+        `### Proposition de plan de rapport PFE — ${project.title}`,
+        `1. **Introduction générale** : contexte, problématique et objectifs du sujet.`,
+        `2. **État de l'art & Étude préalable** : analyse de l'existant et choix technologiques.`,
+        `3. **Analyse & Conception** : architecture, modélisation (UML / BDD) et sécurité.`,
+        `4. **Réalisation & Tests** : implémentation, CI/CD et résultats obtenus.`,
+        `5. **Conclusion & Perspectives** : bilan personnel et évolutions futures.`,
+        `\n*Note : vérifiez ce plan avec les consignes de votre établissement et votre encadrant.*`,
+      ].join('\n')
+
+    case 'defense_prep':
+      return [
+        `### Préparation à la soutenance — ${project.title}`,
+        `- **Structure (15-20 min)** : Contexte (2 min) → Problématique & Solution (4 min) → Architecture & Démo (8 min) → Bilan & Perspectives (3 min).`,
+        `- **Questions d'entraînement** :`,
+        `  1. Pourquoi avoir choisi cette architecture plutôt qu'une alternative ?`,
+        `  2. Comment avez-vous géré la sécurité et la validation des données ?`,
+        `  3. Quelles ont été les principales difficultés rencontrées (${blockedTasks.length} blocage(s) relevé(s)) ?`,
+      ].join('\n')
+
+    case 'meeting_agenda':
+      return [
+        `### Ordre du jour proposé — ${project.title}`,
+        `1. Point sur les réalisations récentes (${doneTasks.length} tâche(s) terminée(s)).`,
+        `2. Revue des tâches en cours (${todoTasks.length}) et résolution des blocages (${blockedTasks.length}).`,
+        `3. État des livrables (${deliverables.length} déposé(s)) et prochaines échéances.`,
+        `4. Décisions et actions pour le prochain sprint.`,
+      ].join('\n')
+
+    case 'risk_alerts':
+      return [
+        `### Analyse des risques & blocages — ${project.title}`,
+        blockedTasks.length > 0
+          ? `- **Blocages détectés (${blockedTasks.length})** : ${blockedTasks.map((t) => t.title).join(', ')}.`
+          : `- **Aucun blocage critique** signalé dans les tâches actuelles.`,
+        deliverables.length === 0
+          ? `- **Attention** : aucun livrable n'a encore été déposé sur ce projet.`
+          : `- **Livrables** : ${deliverables.length} fichier(s) enregistré(s).`,
+      ].join('\n')
+
+    default:
+      return [
+        `Concernant **${project.title}** (${project.status}) :`,
+        `Votre demande (« ${userMessage} ») a bien été prise en compte.`,
+        `- Vous avez actuellement **${todoTasks.length}** tâche(s) active(s) et **${deliverables.length}** livrable(s).`,
+        `\n*Mode local actif (configurez \`AI_API_KEY\` dans \`.env\` pour activer le modèle LLM gratuit Groq/Gemini).*`,
+      ].join('\n')
+  }
+}
+
+export async function generateAssistantReply({ context, mode, message, userRole }) {
+  const githubSummary = context.github
+    ? `\nDépôt GitHub: ${context.github.fullName} (Branche défaut: ${context.github.defaultBranch})
+Description GitHub: ${context.github.description || 'N/A'}
+Langages: ${context.github.languages.join(', ') || context.github.primaryLanguage || 'N/A'}
+Branches (${context.github.branches.length}): ${context.github.branches.join(', ')}
+Derniers commits: ${context.github.recentCommits.map((c) => `[${c.sha}] ${c.message} (${c.author})`).join(' | ') || 'Aucun'}
+Issues/PR ouvertes (${context.github.openIssuesCount}): ${context.github.openIssues.map((i) => `#${i.number} ${i.title}`).join('; ') || 'Aucune'}
+Extrait README:\n${context.github.readmeExcerpt || 'Aucun'}`
+    : ''
+
+  const contextSummary =
+    (context.project
+      ? `Projet: ${context.project.title} (Statut: ${context.project.status})
+Description: ${context.project.description || 'N/A'}
+Tâches (${context.tasks.length}): ${context.tasks.map((t) => `[${t.status}|${t.priority}] ${t.title}`).join('; ') || 'Aucune'}
+Livrables (${context.deliverables.length}): ${context.deliverables.map((d) => `${d.title} (v${d.version}, ${d.status})`).join('; ') || 'Aucun'}
+Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title} (${m.status})`).join('; ') || 'Aucune'}`
+      : 'Aucun projet spécifique sélectionné.') + githubSummary
+
+  let reply = ''
+  let source = 'local-fallback'
+
+  if (env.ai.apiKey) {
+    const messages = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      {
+        role: 'user',
+        content: `Rôle utilisateur: ${userRole}\nMode demandé: ${mode}\n\nContexte projet:\n${contextSummary}\n\nQuestion:\n${message}`,
+      },
+    ]
+
+    try {
+      if (env.ai.provider === 'gemini') {
+        reply = await callGemini(messages)
+      } else if (env.ai.provider === 'openrouter') {
+        reply = await callOpenRouter(messages)
+      } else {
+        reply = await callGroq(messages)
+      }
+      source = `${env.ai.provider}:${env.ai.model}`
+    } catch (err) {
+      console.warn('LLM call failed, falling back to local assistant:', err.message)
+      reply = buildFallbackReply(context, mode, message)
+    }
+  } else {
+    reply = buildFallbackReply(context, mode, message)
+  }
+
+  let suggestedAction = null
+  if (
+    context.project &&
+    (userRole === 'ADMIN' || userRole === 'SUPERVISOR') &&
+    (mode === 'risk_alerts' || /t[âa]che|task|action/i.test(message))
+  ) {
+    suggestedAction = {
+      type: 'CREATE_TASK',
+      label: 'Créer une tâche de suivi proposée',
+      payload: {
+        projectId: context.project.id,
+        title: `Suivi : ${context.project.title.slice(0, 40)}`,
+        priority: 'MEDIUM',
+        status: 'TODO',
+      },
+    }
+  }
+
+  return {
+    reply,
+    source,
+    suggestedAction,
+    disclaimer:
+      'L’assistant fournit des suggestions ; les validations, évaluations et décisions restent humaines.',
+  }
+}

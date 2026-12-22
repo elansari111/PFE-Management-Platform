@@ -40,4 +40,9 @@ export const env = {
     .map((o) => o.trim())
     .filter(Boolean),
   uploadDir: path.resolve(process.env.UPLOAD_DIR || './uploads'),
+  ai: {
+    provider: (process.env.AI_PROVIDER || 'groq').toLowerCase(),
+    apiKey: process.env.AI_API_KEY || '',
+    model: process.env.AI_MODEL || 'llama-3.3-70b-versatile',
+  },
 }

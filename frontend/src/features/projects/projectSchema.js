@@ -18,6 +18,12 @@ export const projectSchema = z
     ),
     startDate: z.string().optional().or(z.literal('')),
     endDate: z.string().optional().or(z.literal('')),
+    githubUrl: z
+      .string()
+      .trim()
+      .max(300, 'Le lien GitHub ne peut pas dépasser 300 caractères')
+      .optional()
+      .or(z.literal('')),
   })
   .refine(
     (data) => {

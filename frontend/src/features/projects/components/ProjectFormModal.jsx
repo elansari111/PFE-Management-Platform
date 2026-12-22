@@ -28,6 +28,7 @@ export function ProjectFormModal({
       status: 'PROPOSED',
       startDate: '',
       endDate: '',
+      githubUrl: '',
     },
   })
 
@@ -40,6 +41,7 @@ export function ProjectFormModal({
         status: initialData.status || 'PROPOSED',
         startDate: initialData.startDate || '',
         endDate: initialData.endDate || '',
+        githubUrl: initialData.githubUrl || '',
       })
     } else {
       reset({
@@ -48,6 +50,7 @@ export function ProjectFormModal({
         status: 'PROPOSED',
         startDate: '',
         endDate: '',
+        githubUrl: '',
       })
     }
   }, [initialData, reset, isOpen])
@@ -141,6 +144,14 @@ export function ProjectFormModal({
             {...register('endDate')}
           />
         </div>
+
+        {/* Dépôt GitHub */}
+        <Input
+          label="Dépôt GitHub du projet (optionnel)"
+          placeholder="https://github.com/owner/repo"
+          error={errors.githubUrl?.message}
+          {...register('githubUrl')}
+        />
 
         {/* Footer Actions */}
         <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-end space-x-3">

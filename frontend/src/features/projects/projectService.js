@@ -193,6 +193,12 @@ export const projectService = {
     await apiClient.delete(`/projects/${projectId}/members/${userId}`)
     return true
   },
+
+  async joinProject(projectId) {
+    if (isMockEnabled()) return null
+    const response = await apiClient.post(`/projects/${projectId}/join`)
+    return response.data
+  },
 }
 
 export default projectService

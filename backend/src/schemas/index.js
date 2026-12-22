@@ -48,6 +48,7 @@ export const projectCreateSchema = z.object({
   status: ProjectStatusEnum.optional().default('PROPOSED'),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format de date attendu : YYYY-MM-DD').optional().nullable(),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format de date attendu : YYYY-MM-DD').optional().nullable(),
+  githubUrl: z.string().trim().max(300).optional().nullable(),
 })
 
 export const projectUpdateSchema = projectCreateSchema.extend({

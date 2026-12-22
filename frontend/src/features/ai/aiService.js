@@ -1,0 +1,41 @@
+import apiClient from '../../services/apiClient'
+import { isMockEnabled } from '../../mocks'
+
+export const aiService = {
+  async getStatus() {
+    if (isMockEnabled()) {
+      return { configured: false, provider: 'local', model: 'mock' }
+    }
+    const response = await apiClient.get('/ai/status')
+    return response.data
+  },
+
+  async chat({ projectId, githubUrl, mode = 'chat', message }) {
+    if (isMockEnabled()) {
+      return {
+        reply: `Mode démo actif. Votre question « ${message} » a bien été reçue.`,
+        source: 'mock',
+        suggestedAction: null,
+        disclaimer:
+          'L’assistant fournit des suggestions ; les validations, évaluations et décisions restent humaines.',
+      }
+    }
+    const response = await apiClient.post('/ai/chat', {
+      projectId: projectId ? Number(projectId) : null,
+      githubUrl: githubUrl ? githubUrl.trim() : null,
+      mode,
+      message,
+    })
+    return response.data
+  },
+
+  async confirmAction(action) {
+    const response = await apiClient.post('/ai/confirm-action', {
+      type: action.type,
+      payload: action.payload,
+    })
+    return response.data
+  },
+}
+
+export default aiService

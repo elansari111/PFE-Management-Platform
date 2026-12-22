@@ -1,3 +1,1 @@
-// Features: AI Encadrant Assistant
-export {}
-
+export { aiService } from './aiService'

@@ -16,6 +16,10 @@ export function getPool() {
       user: env.db.user,
       password: env.db.password,
       database: env.db.database,
+      ssl:
+        process.env.DB_SSL === 'true' || env.db.host.includes('tidbcloud.com')
+          ? { minVersion: 'TLSv1.2', rejectUnauthorized: true }
+          : undefined,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,

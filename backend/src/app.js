@@ -30,7 +30,16 @@ export function createApp() {
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || env.corsAllowedOrigins.includes('*') || env.corsAllowedOrigins.includes(origin)) {
+        const isVercelOrigin =
+          origin &&
+          (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+            (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`))
+        if (
+          !origin ||
+          env.corsAllowedOrigins.includes('*') ||
+          env.corsAllowedOrigins.includes(origin) ||
+          isVercelOrigin
+        ) {
           return callback(null, true)
         }
         return callback(new Error('Origine CORS non autorisée'))

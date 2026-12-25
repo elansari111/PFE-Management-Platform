@@ -4,7 +4,9 @@ import axios from 'axios'
  * Configuration de l'URL de base :
  * Supporte soit http://localhost:8080 soit http://localhost:8080/api/v1
  */
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
+const rawBaseUrl =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? '/api/v1' : 'http://localhost:8080/api/v1')
 const normalizedBaseUrl = rawBaseUrl.endsWith('/api/v1')
   ? rawBaseUrl
   : `${rawBaseUrl.replace(/\/+$/, '')}/api/v1`

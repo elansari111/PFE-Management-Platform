@@ -1,18 +1,17 @@
 -- V4__add_deliverables_extended_fields.sql
 -- Extension de la table deliverables pour le versionnement, l'audit et la validation des fichiers
 
-ALTER TABLE deliverables
-    ADD COLUMN type VARCHAR(50) NOT NULL DEFAULT 'RAPPORT_FINAL' AFTER description,
-    ADD COLUMN version INT NOT NULL DEFAULT 1 AFTER type,
-    ADD COLUMN status VARCHAR(30) NOT NULL DEFAULT 'SUBMITTED' AFTER version,
-    ADD COLUMN original_filename VARCHAR(255) NOT NULL DEFAULT '' AFTER status,
-    ADD COLUMN stored_filename VARCHAR(255) NOT NULL DEFAULT '' AFTER original_filename,
-    ADD COLUMN content_type VARCHAR(100) NULL AFTER stored_filename,
-    ADD COLUMN file_size BIGINT NOT NULL DEFAULT 0 AFTER content_type,
-    ADD COLUMN comment TEXT NULL AFTER file_size,
-    ADD COLUMN created_by BIGINT NULL AFTER comment,
-    ADD COLUMN reviewed_by BIGINT NULL AFTER created_by,
-    ADD COLUMN reviewed_at TIMESTAMP NULL AFTER reviewed_by;
+ALTER TABLE deliverables ADD COLUMN type VARCHAR(50) NOT NULL DEFAULT 'RAPPORT_FINAL';
+ALTER TABLE deliverables ADD COLUMN version INT NOT NULL DEFAULT 1;
+ALTER TABLE deliverables ADD COLUMN status VARCHAR(30) NOT NULL DEFAULT 'SUBMITTED';
+ALTER TABLE deliverables ADD COLUMN original_filename VARCHAR(255) NOT NULL DEFAULT '';
+ALTER TABLE deliverables ADD COLUMN stored_filename VARCHAR(255) NOT NULL DEFAULT '';
+ALTER TABLE deliverables ADD COLUMN content_type VARCHAR(100) NULL;
+ALTER TABLE deliverables ADD COLUMN file_size BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE deliverables ADD COLUMN comment TEXT NULL;
+ALTER TABLE deliverables ADD COLUMN created_by BIGINT NULL;
+ALTER TABLE deliverables ADD COLUMN reviewed_by BIGINT NULL;
+ALTER TABLE deliverables ADD COLUMN reviewed_at TIMESTAMP NULL;
 
 ALTER TABLE deliverables
     ADD CONSTRAINT fk_deliv_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,

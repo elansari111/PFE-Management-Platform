@@ -64,3 +64,5 @@ coverage/
 .coverage
 htmlcov/
 .pytest_cache/
+
+.env.vercel

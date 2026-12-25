@@ -13,12 +13,10 @@ services:
     volumes:
       - db_data:/var/lib/mysql
     ports:
-      # Exposé uniquement en local, port 3307 pour ne pas entrer en conflit avec un MySQL installé
       - "127.0.0.1:3307:3306"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -46,8 +44,7 @@ services:
       - uploads_data:/app/uploads
     ports:
       - "8080:8080"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
       interval: 15s
@@ -68,8 +65,7 @@ services:
         condition: service_healthy
     ports:
       - "3000:80"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
   prometheus:
     image: prom/prometheus:v2.55.1
@@ -83,8 +79,7 @@ services:
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
@@ -94,15 +89,17 @@ services:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports:
       - "127.0.0.1:9093:9093"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
   node-exporter:
     image: prom/node-exporter:v1.8.2
     container_name: pfe-node-exporter
     restart: unless-stopped
-    networks:
-      - pfe-net
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro
+    networks: [pfe-net]
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
@@ -114,8 +111,7 @@ services:
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
   loki:
     image: grafana/loki:3.2.1
@@ -125,8 +121,7 @@ services:
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
       - loki_data:/loki
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
   promtail:
     image: grafana/promtail:3.2.1
@@ -138,8 +133,7 @@ services:
     volumes:
       - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
   grafana:
     image: grafana/grafana:11.3.0
@@ -154,11 +148,11 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     ports:
       - "127.0.0.1:3001:3000"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
 
 volumes:
   db_data:

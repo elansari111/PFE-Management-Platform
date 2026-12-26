@@ -41,11 +41,14 @@ import { projectService } from '../../features/projects'
 import { useAuth } from '../../context'
 import ProjectFormModal from '../../features/projects/components/ProjectFormModal'
 import ProjectDetailModal from '../../features/projects/components/ProjectDetailModal'
+import { RequestsPanel } from '../../features/projects/components/RequestsPanel'
 
 export function ProjectsPage({ query = '' }) {
   const toast = useToast()
   const role = useAuth()?.user?.role
   const canEdit = ['SUPERVISOR', 'ADMIN'].includes(role)
+  const isStudent = role === 'STUDENT'
+  const [requestsKey, setRequestsKey] = useState(0)
 
   // États des données
   const [projects, setProjects] = useState([])
@@ -162,6 +165,11 @@ export function ProjectsPage({ query = '' }) {
           'Projet modifié avec succès',
           `Le projet "${updated.title}" a été mis à jour.`,
         )
+      } else if (isStudent) {
+        await projectService.proposeProject(formData)
+        setIsFormOpen(false)
+        setRequestsKey((k) => k + 1)
+        toast.success('Proposition envoyée à l’encadrement.')
       } else {
         // Création
         const created = await projectService.createProject(formData)
@@ -265,8 +273,26 @@ export function ProjectsPage({ query = '' }) {
               Nouveau Projet
             </Button>
           )}
+          {isStudent && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleOpenCreate}
+              leftIcon={<Plus className="w-4 h-4" />}
+            >
+              Proposer un projet
+            </Button>
+          )}
         </div>
       </div>
+
+      {role && (
+        <RequestsPanel
+          canDecide={canEdit}
+          refreshKey={requestsKey}
+          onDecided={() => loadProjects(pagination.pageNumber)}
+        />
+      )}
 
       {/* Barre de filtres et recherche */}
       <Card className="p-4">
@@ -624,12 +650,16 @@ export function ProjectsPage({ query = '' }) {
         initialData={selectedProject}
         isLoading={isActionLoading}
         apiErrors={formApiErrors}
+        proposal={isStudent}
       />
 
       {/* Modale de Détails */}
       <ProjectDetailModal
         isOpen={isDetailOpen}
-        onClose={() => setIsDetailOpen(false)}
+        onClose={() => {
+          setIsDetailOpen(false)
+          setRequestsKey((k) => k + 1)
+        }}
         project={selectedProject}
         onEdit={canEdit ? handleOpenEdit : undefined}
       />

@@ -1,0 +1,2 @@
+ALTER TABLE projects ADD COLUMN category VARCHAR(100) NULL;
+ALTER TABLE projects ADD COLUMN technologies VARCHAR(300) NULL;

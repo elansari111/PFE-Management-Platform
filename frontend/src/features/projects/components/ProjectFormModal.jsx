@@ -11,6 +11,7 @@ export function ProjectFormModal({
   initialData = null,
   isLoading = false,
   apiErrors = null,
+  proposal = false,
 }) {
   const isEditMode = Boolean(initialData?.id)
 
@@ -29,6 +30,8 @@ export function ProjectFormModal({
       startDate: '',
       endDate: '',
       githubUrl: '',
+      category: '',
+      technologies: '',
     },
   })
 
@@ -42,6 +45,8 @@ export function ProjectFormModal({
         startDate: initialData.startDate || '',
         endDate: initialData.endDate || '',
         githubUrl: initialData.githubUrl || '',
+        category: initialData.category || '',
+        technologies: initialData.technologies || '',
       })
     } else {
       reset({
@@ -51,6 +56,8 @@ export function ProjectFormModal({
         startDate: '',
         endDate: '',
         githubUrl: '',
+        category: '',
+        technologies: '',
       })
     }
   }, [initialData, reset, isOpen])
@@ -72,7 +79,7 @@ export function ProjectFormModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditMode ? 'Modifier le Projet PFE' : 'Créer un Nouveau Projet PFE'}
+      title={isEditMode ? 'Modifier le Projet PFE' : proposal ? 'Proposer un Projet PFE' : 'Créer un Nouveau Projet PFE'}
       description={
         isEditMode
           ? 'Mettez à jour les informations du projet conformément aux règles académiques.'
@@ -113,6 +120,21 @@ export function ProjectFormModal({
           <p className="text-[11px] text-slate-400">Maximum 2000 caractères.</p>
         </div>
 
+        <Input
+          label="Catégorie"
+          placeholder="Ex : Web, Mobile, IA, DevOps"
+          error={errors.category?.message}
+          {...register('category')}
+        />
+        <Input
+          label="Technologies"
+          placeholder="Ex : React, Express, MySQL"
+          error={errors.technologies?.message}
+          {...register('technologies')}
+        />
+
+        {!proposal && (
+          <>
         {/* Statut */}
         <Select
           label="Statut du Projet"
@@ -128,6 +150,8 @@ export function ProjectFormModal({
           ]}
           {...register('status')}
         />
+          </>
+        )}
 
         {/* Dates début et fin */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -159,7 +183,7 @@ export function ProjectFormModal({
             Annuler
           </Button>
           <Button variant="primary" size="sm" type="submit" isLoading={isLoading}>
-            {isEditMode ? 'Enregistrer les modifications' : 'Créer le Projet'}
+            {isEditMode ? 'Enregistrer les modifications' : proposal ? 'Envoyer la proposition' : 'Créer le Projet'}
           </Button>
         </div>
       </form>

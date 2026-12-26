@@ -82,6 +82,9 @@ export const projectService = {
       status: projectData.status || 'PROPOSED',
       startDate: projectData.startDate || null,
       endDate: projectData.endDate || null,
+      githubUrl: projectData.githubUrl?.trim() || null,
+      category: projectData.category?.trim() || null,
+      technologies: projectData.technologies?.trim() || null,
     }
 
     const response = await apiClient.post('/projects', payload)
@@ -102,6 +105,9 @@ export const projectService = {
       status: projectData.status,
       startDate: projectData.startDate || null,
       endDate: projectData.endDate || null,
+      githubUrl: projectData.githubUrl?.trim() || null,
+      category: projectData.category?.trim() || null,
+      technologies: projectData.technologies?.trim() || null,
     }
 
     const response = await apiClient.put(`/projects/${id}`, payload)
@@ -192,6 +198,23 @@ export const projectService = {
     if (isMockEnabled()) return true
     await apiClient.delete(`/projects/${projectId}/members/${userId}`)
     return true
+  },
+
+  async proposeProject(projectData) {
+    const fields = ['title', 'description', 'startDate', 'endDate', 'githubUrl', 'category', 'technologies']
+    const payload = Object.fromEntries(fields.map((f) => [f, projectData[f]?.trim() || null]))
+    const response = await apiClient.post('/projects/propose', payload)
+    return response.data
+  },
+
+  async getRequests() {
+    if (isMockEnabled()) return []
+    const response = await apiClient.get('/requests')
+    return response.data
+  },
+
+  async decideRequest(id, decision) {
+    await apiClient.patch(`/requests/${id}`, { decision })
   },
 
   async joinProject(projectId) {

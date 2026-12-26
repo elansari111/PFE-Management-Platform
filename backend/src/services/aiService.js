@@ -1,11 +1,15 @@
 import { env } from '../config/env.js'
+import { logger } from '../utils/logger.js'
 
 const SYSTEM_PROMPT = `Tu es "AI Encadrant", l'assistant méthodologique de la plateforme PFE Management.
 Règles strictes :
 - Tu accompagnes l'étudiant et l'encadrant dans l'organisation, la rédaction du rapport, la préparation de soutenance et le suivi des tâches.
 - Tu ne valides jamais seul un sujet, un livrable ou une note. Rappelle si besoin que les décisions restent humaines.
 - Base-toi uniquement sur les données réelles du projet fournies dans le contexte. N'invente pas de faits.
-- Réponds en français, de manière claire, structurée et concise.`
+- Réponds en français, de manière claire, structurée et concise.
+- Appelle l'utilisateur par son prénom quand il est connu, sans le répéter à chaque phrase.
+- Pour un étudiant, parle d'abord de « vos tâches » ; signale les tâches en retard ou à rendre bientôt.
+- Tiens compte des messages précédents de la conversation.`
 
 async function callGroq(messages) {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -15,10 +19,10 @@ async function callGroq(messages) {
       Authorization: `Bearer ${env.ai.apiKey}`,
     },
     body: JSON.stringify({
-      model: env.ai.model || 'llama-3.3-70b-versatile',
+      model: env.ai.model || 'openai/gpt-oss-120b',
       messages,
       temperature: 0.4,
-      max_tokens: 900,
+      max_tokens: 2000,
     }),
   })
   if (!res.ok) {
@@ -40,7 +44,7 @@ async function callOpenRouter(messages) {
       model: env.ai.model || 'meta-llama/llama-3.3-70b-instruct:free',
       messages,
       temperature: 0.4,
-      max_tokens: 900,
+      max_tokens: 2000,
     }),
   })
   if (!res.ok) {
@@ -144,7 +148,21 @@ function buildFallbackReply(context, mode, userMessage) {
   }
 }
 
-export async function generateAssistantReply({ context, mode, message, userRole }) {
+const day = (value) => (value ? new Date(value).toLocaleDateString('fr-CA') : null)
+
+function describeTask(task, userId) {
+  const due = day(task.due_date)
+  const late = due && task.status !== 'DONE' && due < day(new Date())
+  return [
+    `[${task.status}|${task.priority}] ${task.title}`,
+    due ? `échéance ${due}${late ? ' (EN RETARD)' : ''}` : 'sans échéance',
+    task.assigned_to === userId ? 'assignée à l’utilisateur' : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+export async function generateAssistantReply({ context, mode, message, userRole, user = {}, history = [] }) {
   const githubSummary = context.github
     ? `\nDépôt GitHub: ${context.github.fullName} (Branche défaut: ${context.github.defaultBranch})
 Description GitHub: ${context.github.description || 'N/A'}
@@ -155,13 +173,17 @@ Issues/PR ouvertes (${context.github.openIssuesCount}): ${context.github.openIss
 Extrait README:\n${context.github.readmeExcerpt || 'Aucun'}`
     : ''
 
+  const { project } = context
   const contextSummary =
-    (context.project
-      ? `Projet: ${context.project.title} (Statut: ${context.project.status})
-Description: ${context.project.description || 'N/A'}
-Tâches (${context.tasks.length}): ${context.tasks.map((t) => `[${t.status}|${t.priority}] ${t.title}`).join('; ') || 'Aucune'}
-Livrables (${context.deliverables.length}): ${context.deliverables.map((d) => `${d.title} (v${d.version}, ${d.status})`).join('; ') || 'Aucun'}
-Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title} (${m.status})`).join('; ') || 'Aucune'}`
+    (project
+      ? `Projet: ${project.title} (Statut: ${project.status})
+Description: ${project.description || 'N/A'}
+Catégorie: ${project.category || 'N/A'}
+Technologies: ${project.technologies || 'N/A'}
+Période: ${day(project.start_date) || '?'} au ${day(project.end_date) || '?'}
+Tâches (${context.tasks.length}): ${context.tasks.map((t) => describeTask(t, user.id)).join('; ') || 'Aucune'}
+Livrables (${context.deliverables.length}): ${context.deliverables.map((d) => `${d.title} (v${d.version}, ${d.status}${d.comment ? `, remarque : ${d.comment}` : ''})`).join('; ') || 'Aucun'}
+Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title} (${m.status}${m.scheduled_at ? `, ${day(m.scheduled_at)}` : ''})`).join('; ') || 'Aucune'}`
       : 'Aucun projet spécifique sélectionné.') + githubSummary
 
   let reply = ''
@@ -169,11 +191,19 @@ Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title
 
   if (env.ai.apiKey) {
     const messages = [
-      { role: 'system', content: SYSTEM_PROMPT },
       {
-        role: 'user',
-        content: `Rôle utilisateur: ${userRole}\nMode demandé: ${mode}\n\nContexte projet:\n${contextSummary}\n\nQuestion:\n${message}`,
+        role: 'system',
+        content: `${SYSTEM_PROMPT}
+
+Date du jour: ${day(new Date())}
+Utilisateur: ${user.firstName || 'inconnu'} (rôle ${userRole})
+Mode demandé: ${mode}
+
+Contexte projet:
+${contextSummary}`,
       },
+      ...history,
+      { role: 'user', content: message },
     ]
 
     try {
@@ -186,7 +216,7 @@ Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title
       }
       source = `${env.ai.provider}:${env.ai.model}`
     } catch (err) {
-      console.warn('LLM call failed, falling back to local assistant:', err.message)
+      logger.warn(`Appel IA impossible, réponse locale : ${err.message}`)
       reply = buildFallbackReply(context, mode, message)
     }
   } else {

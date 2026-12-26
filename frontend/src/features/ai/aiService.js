@@ -10,7 +10,7 @@ export const aiService = {
     return response.data
   },
 
-  async chat({ projectId, githubUrl, mode = 'chat', message }) {
+  async chat({ projectId, githubUrl, mode = 'chat', message, history = [] }) {
     if (isMockEnabled()) {
       return {
         reply: `Mode démo actif. Votre question « ${message} » a bien été reçue.`,
@@ -25,6 +25,7 @@ export const aiService = {
       githubUrl: githubUrl ? githubUrl.trim() : null,
       mode,
       message,
+      history,
     })
     return response.data
   },

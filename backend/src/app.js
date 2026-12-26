@@ -13,6 +13,7 @@ import userRoutes from './routes/userRoutes.js'
 import notificationRoutes from './routes/notificationRoutes.js'
 import supervisionRoutes from './routes/supervisionRoutes.js'
 import { errorHandler, NotFoundError } from './utils/errors.js'
+import { logger } from './utils/logger.js'
 
 const register = new client.Registry()
 client.collectDefaultMetrics({ register, labels: { application: 'pfe-backend' } })
@@ -47,6 +48,19 @@ export function createApp() {
       credentials: true,
     })
   )
+
+  // Journal des requêtes HTTP (sans la query string ni les en-têtes)
+  app.use((req, res, next) => {
+    const start = Date.now()
+    res.on('finish', () => {
+      const url = req.originalUrl.split('?')[0]
+      if (url.startsWith('/actuator')) return
+      const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'
+      const user = req.user?.id ?? '-'
+      logger[level](`${req.method} ${url} status=${res.statusCode} duree=${Date.now() - start}ms user=${user}`)
+    })
+    next()
+  })
 
   app.use(express.json({ limit: '2mb' }))
   app.use(express.urlencoded({ extended: true }))

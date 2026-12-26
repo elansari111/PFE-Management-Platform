@@ -18,6 +18,12 @@ const chatSchema = z.object({
     .optional()
     .default('chat'),
   message: z.string().trim().min(1, 'Le message est obligatoire').max(2000),
+  // Derniers échanges, pour que l'assistant garde le fil de la conversation
+  history: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(6000) }))
+    .max(8)
+    .optional()
+    .default([]),
 })
 
 const confirmActionSchema = z.object({
@@ -40,7 +46,7 @@ router.get('/status', authenticateJWT, (_req, res) => {
 
 router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res, next) => {
   try {
-    const { projectId, githubUrl, mode, message } = req.body
+    const { projectId, githubUrl, mode, message, history } = req.body
     let context = { project: null, tasks: [], deliverables: [], meetings: [], github: null }
 
     if (projectId) {
@@ -58,10 +64,10 @@ router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res,
       }
 
       const [tasks, deliverables, meetings] = await Promise.all([
-        query('SELECT id, title, status, priority, due_date FROM tasks WHERE project_id = ?', [
+        query('SELECT id, title, status, priority, due_date, assigned_to FROM tasks WHERE project_id = ?', [
           projectId,
         ]),
-        query('SELECT id, title, type, version, status FROM deliverables WHERE project_id = ?', [
+        query('SELECT id, title, type, version, status, comment FROM deliverables WHERE project_id = ?', [
           projectId,
         ]),
         query(
@@ -84,7 +90,11 @@ router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res,
       context.github = await fetchGithubRepoContext(effectiveGithubUrl)
     }
 
+    const [me] = (await query('SELECT first_name FROM users WHERE id = ?', [req.user.id])) || []
+
     const result = await generateAssistantReply({
+      history,
+      user: { id: req.user.id, firstName: me?.first_name },
       context,
       mode,
       message,

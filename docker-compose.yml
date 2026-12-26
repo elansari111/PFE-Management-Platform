@@ -45,7 +45,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       AI_API_KEY: ${AI_API_KEY:-}
-      AI_MODEL: ${AI_MODEL:-llama-3.3-70b-versatile}
+      AI_MODEL: ${AI_MODEL:-openai/gpt-oss-120b}
     volumes:
       - uploads_data:/app/uploads
     ports:

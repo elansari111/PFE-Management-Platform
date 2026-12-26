@@ -18,6 +18,7 @@ import { ProfilePage } from '../pages/profile'
 import { SettingsPage } from '../pages/settings'
 import { NotFoundPage } from '../pages/not-found'
 import { AuthPage } from '../pages/auth'
+import { PasswordPage } from '../pages/auth/PasswordPage'
 import { ProtectedRoute } from './ProtectedRoute'
 
 export function AppRoutes() {
@@ -25,6 +26,8 @@ export function AppRoutes() {
     <Routes>
       {/* Route publique : Authentification / Connexion */}
       <Route path="/login" element={<AuthPage />} />
+      <Route path="/forgot-password" element={<PasswordPage key="forgot" />} />
+      <Route path="/reset-password" element={<PasswordPage key="reset" reset />} />
       <Route path="/auth" element={<Navigate to="/login" replace />} />
 
       {/* Routes protégées : nécessitent une session active */}

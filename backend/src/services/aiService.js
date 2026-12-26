@@ -9,7 +9,8 @@ Règles strictes :
 - Réponds en français, de manière claire, structurée et concise.
 - Appelle l'utilisateur par son prénom quand il est connu, sans le répéter à chaque phrase.
 - Pour un étudiant, parle d'abord de « vos tâches » ; signale les tâches en retard ou à rendre bientôt.
-- Tiens compte des messages précédents de la conversation.`
+- Tiens compte des messages précédents de la conversation.
+- Si un livrable a une remarque de l'encadrant ou a été refusé, explique comment le corriger, point par point.`
 
 async function callGroq(messages) {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -162,6 +163,35 @@ function describeTask(task, userId) {
     .join(', ')
 }
 
+const TASK_LINE = /^[ \t*-]*TACHE_PROPOSEE\s*:\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(LOW|MEDIUM|HIGH)[ \t*]*$/m
+
+// Sépare la ligne « tâche proposée » du texte affiché
+export function extractTask(text) {
+  const match = text.match(TASK_LINE)
+  const reply = text.replace(/^.*TACHE_PROPOSEE.*$/gm, '').trim()
+  if (!match) return { reply, task: null }
+  return { reply, task: { title: match[1].slice(0, 200), dueDate: match[2], priority: match[3] } }
+}
+
+// Questions proposées selon l'état réel du projet
+export function buildSuggestions({ project, tasks, deliverables, meetings }) {
+  if (!project) return []
+  const today = day(new Date())
+  const list = []
+  if (tasks.some((t) => t.status !== 'DONE' && t.due_date && day(t.due_date) < today)) {
+    list.push('Comment rattraper les tâches en retard ?')
+  }
+  if (deliverables.some((d) => d.comment || d.status === 'REJECTED')) {
+    list.push('Comment corriger mon livrable selon les remarques ?')
+  }
+  if (deliverables.length === 0) list.push('Que dois-je mettre dans mon premier livrable ?')
+  if (meetings.some((m) => m.scheduled_at && day(m.scheduled_at) >= today)) {
+    list.push('Préparer l’ordre du jour de la prochaine réunion')
+  }
+  list.push('Planifier la semaine', 'M’entraîner à la soutenance')
+  return list.slice(0, 3)
+}
+
 export async function generateAssistantReply({ context, mode, message, userRole, user = {}, history = [] }) {
   const githubSummary = context.github
     ? `\nDépôt GitHub: ${context.github.fullName} (Branche défaut: ${context.github.defaultBranch})
@@ -186,6 +216,8 @@ Livrables (${context.deliverables.length}): ${context.deliverables.map((d) => `$
 Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title} (${m.status}${m.scheduled_at ? `, ${day(m.scheduled_at)}` : ''})`).join('; ') || 'Aucune'}`
       : 'Aucun projet spécifique sélectionné.') + githubSummary
 
+  const canCreateTask = Boolean(project) && (userRole === 'ADMIN' || userRole === 'SUPERVISOR')
+
   let reply = ''
   let source = 'local-fallback'
 
@@ -198,6 +230,7 @@ Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title
 Date du jour: ${day(new Date())}
 Utilisateur: ${user.firstName || 'inconnu'} (rôle ${userRole})
 Mode demandé: ${mode}
+${canCreateTask ? '\nSi une tâche de suivi est utile, termine par une seule ligne au format exact : TACHE_PROPOSEE: titre précis | AAAA-MM-JJ (date future) | LOW, MEDIUM ou HIGH\n' : ''}
 
 Contexte projet:
 ${contextSummary}`,
@@ -223,20 +256,21 @@ ${contextSummary}`,
     reply = buildFallbackReply(context, mode, message)
   }
 
+  const extracted = extractTask(reply)
+  reply = extracted.reply
+
   let suggestedAction = null
-  if (
-    context.project &&
-    (userRole === 'ADMIN' || userRole === 'SUPERVISOR') &&
-    (mode === 'risk_alerts' || /t[âa]che|task|action/i.test(message))
-  ) {
+  const wantsTask = mode === 'risk_alerts' || /t[âa]che|task|action/i.test(message)
+  if (canCreateTask && (extracted.task || wantsTask)) {
     suggestedAction = {
       type: 'CREATE_TASK',
-      label: 'Créer une tâche de suivi proposée',
+      label: 'Créer la tâche proposée',
       payload: {
-        projectId: context.project.id,
-        title: `Suivi : ${context.project.title.slice(0, 40)}`,
+        projectId: project.id,
+        title: `Suivi : ${project.title.slice(0, 40)}`,
         priority: 'MEDIUM',
         status: 'TODO',
+        ...extracted.task,
       },
     }
   }
@@ -245,6 +279,7 @@ ${contextSummary}`,
     reply,
     source,
     suggestedAction,
+    suggestions: buildSuggestions(context),
     disclaimer:
       'L’assistant fournit des suggestions ; les validations, évaluations et décisions restent humaines.',
   }

@@ -102,3 +102,12 @@ export const userRoleUpdateSchema = z.object({
 export const userActiveUpdateSchema = z.object({
   active: z.boolean(),
 })
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Adresse email invalide'),
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, 'Lien invalide'),
+  password: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères').max(100),
+})

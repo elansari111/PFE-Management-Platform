@@ -89,6 +89,10 @@ export function AIAssistantPage() {
         projectId: selectedProjectId || null,
         mode,
         message: trimmed,
+        history: messages
+          .filter((m) => m.id !== 'welcome')
+          .slice(-8)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 6000) })),
       })
 
       setMessages((prev) => [

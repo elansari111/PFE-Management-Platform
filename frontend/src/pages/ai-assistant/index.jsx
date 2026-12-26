@@ -103,6 +103,7 @@ export function AIAssistantPage() {
           time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
           content: res.reply,
           source: res.source,
+          suggestions: res.suggestions,
         },
       ])
 
@@ -222,7 +223,7 @@ export function AIAssistantPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                      {FOLLOW_UP_CHIPS.map((chip) => (
+                      {(m.suggestions?.length ? m.suggestions : FOLLOW_UP_CHIPS).map((chip) => (
                         <button
                           key={chip}
                           type="button"
@@ -255,6 +256,7 @@ export function AIAssistantPage() {
             <div className="text-xs text-[#4C1D95]">
               <strong>Action proposée :</strong> {pendingAction.label} («{' '}
               {pendingAction.payload.title} »)
+              {pendingAction.payload.dueDate && `, échéance ${pendingAction.payload.dueDate}`}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button

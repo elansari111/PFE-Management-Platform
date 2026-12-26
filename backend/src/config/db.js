@@ -16,6 +16,10 @@ export function getPool() {
       user: env.db.user,
       password: env.db.password,
       database: env.db.database,
+      ssl:
+        process.env.DB_SSL === 'true' || env.db.host.includes('tidbcloud.com')
+          ? { minVersion: 'TLSv1.2', rejectUnauthorized: true }
+          : undefined,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -28,7 +32,7 @@ export function getPool() {
 }
 
 export async function query(sql, params = []) {
-  const [rows] = await getPool().execute(sql, params)
+  const [rows] = await getPool().query(sql, params)
   return rows
 }
 

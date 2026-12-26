@@ -7,8 +7,9 @@ import { authenticateJWT, authorizeRoles } from '../middleware/auth.js'
 import { uploadDeliverable } from '../middleware/upload.js'
 import { validateBody } from '../middleware/validate.js'
 import { deliverableReviewSchema, DeliverableTypeEnum } from '../schemas/index.js'
+import { assertProjectAccess, isStudent, MEMBER_PROJECTS } from '../services/accessService.js'
 import { notifyDeliverableReviewed } from '../services/notificationService.js'
-import { BadRequestError, NotFoundError } from '../utils/errors.js'
+import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors.js'
 import { buildPageResponse, parsePagination } from '../utils/pagination.js'
 
 const router = Router()
@@ -59,6 +60,7 @@ const DELIVERABLE_SELECT = `
 router.post(
   '/',
   authenticateJWT,
+  authorizeRoles('STUDENT', 'ADMIN'),
   uploadDeliverable.single('file'),
   async (req, res, next) => {
     try {
@@ -83,6 +85,7 @@ router.post(
 
       const projects = await query('SELECT id FROM projects WHERE id = ?', [projectId])
       if (projects.length === 0) throw new NotFoundError('Projet introuvable')
+      await assertProjectAccess(req.user, projectId)
 
       const maxVerRows = await query(
         'SELECT COALESCE(MAX(version), 0) AS maxVer FROM deliverables WHERE project_id = ? AND type = ?',
@@ -115,6 +118,8 @@ router.post(
       const [created] = await query(`${DELIVERABLE_SELECT} WHERE d.id = ?`, [result.insertId])
       return res.status(201).json(mapDeliverableResponse(created))
     } catch (err) {
+      // Dépôt refusé : ne pas laisser le fichier sur le disque
+      if (req.file) fs.promises.unlink(path.join(env.uploadDir, req.file.filename)).catch(() => {})
       return next(err)
     }
   }
@@ -133,6 +138,11 @@ router.get('/', authenticateJWT, async (req, res, next) => {
     if (req.query.status) {
       conditions.push('d.status = ?')
       params.push(req.query.status)
+    }
+
+    if (isStudent(req.user)) {
+      conditions.push(`d.project_id IN (${MEMBER_PROJECTS})`)
+      params.push(req.user.id)
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
@@ -160,6 +170,7 @@ router.get('/:id/download', authenticateJWT, async (req, res, next) => {
     if (rows.length === 0) throw new NotFoundError('Livrable introuvable')
 
     const deliv = rows[0]
+    await assertProjectAccess(req.user, deliv.project_id)
     const resolvedPath = deliv.stored_filename
       ? path.join(env.uploadDir, deliv.stored_filename)
       : deliv.file_path
@@ -215,6 +226,10 @@ router.delete('/:id', authenticateJWT, async (req, res, next) => {
     if (rows.length === 0) throw new NotFoundError('Livrable introuvable')
 
     const deliv = rows[0]
+    const ownPending = deliv.created_by === req.user.id && deliv.status === 'SUBMITTED'
+    if (req.user.role !== 'ADMIN' && !ownPending) {
+      throw new ForbiddenError('Vous ne pouvez pas supprimer ce livrable')
+    }
     await query('DELETE FROM deliverables WHERE id = ?', [id])
 
     if (deliv.stored_filename) {

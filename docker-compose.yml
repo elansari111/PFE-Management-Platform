@@ -87,6 +87,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./monitoring/alertmanager/smtp_password:/etc/alertmanager/smtp_password:ro
     ports:
       - "127.0.0.1:9093:9093"
     networks: [pfe-net]

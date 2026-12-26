@@ -176,7 +176,7 @@ jobs:
 
     env:
       INTEGRATION: '1'
-      DB_URL: jdbc:mysql://127.0.0.1:3306/pfe_test
+      DB_URL: jdbc:mysql://127.0.0.1:3306/pfe_test?allowPublicKeyRetrieval=true
       DB_USERNAME: pfe_ci
       DB_PASSWORD: pfe_ci_password
       JWT_SECRET: secret_reserve_aux_tests_ci_0123456789

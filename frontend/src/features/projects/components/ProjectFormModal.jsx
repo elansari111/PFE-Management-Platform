@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Modal, Button, Input, Select } from '../../../components/ui'
+import { SuggestInput } from '../../../components/ui/SuggestInput'
+import { CATEGORIES, TECHNOLOGIES } from '../suggestions'
 import { projectSchema } from '../projectSchema'
 
 export function ProjectFormModal({
@@ -13,10 +15,12 @@ export function ProjectFormModal({
   apiErrors = null,
   proposal = false,
 }) {
-  const isEditMode = Boolean(initialData?.id)
+  const isEditMode = Boolean(initialData?.id) && !proposal
+  const isResubmit = Boolean(initialData?.id) && proposal
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -79,7 +83,7 @@ export function ProjectFormModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditMode ? 'Modifier le Projet PFE' : proposal ? 'Proposer un Projet PFE' : 'Créer un Nouveau Projet PFE'}
+      title={isEditMode ? 'Modifier le Projet PFE' : isResubmit ? 'Modifier et redemander' : proposal ? 'Proposer un Projet PFE' : 'Créer un Nouveau Projet PFE'}
       description={
         isEditMode
           ? 'Mettez à jour les informations du projet conformément aux règles académiques.'
@@ -120,17 +124,34 @@ export function ProjectFormModal({
           <p className="text-[11px] text-slate-400">Maximum 2000 caractères.</p>
         </div>
 
-        <Input
-          label="Catégorie"
-          placeholder="Ex : Web, Mobile, IA, DevOps"
-          error={errors.category?.message}
-          {...register('category')}
+        <Controller
+          name="category"
+          control={control}
+          render={({ field }) => (
+            <SuggestInput
+              label="Catégorie"
+              placeholder="Choisir ou saisir une catégorie"
+              suggestions={CATEGORIES}
+              value={field.value || ''}
+              onChange={field.onChange}
+              error={errors.category?.message}
+            />
+          )}
         />
-        <Input
-          label="Technologies"
-          placeholder="Ex : React, Express, MySQL"
-          error={errors.technologies?.message}
-          {...register('technologies')}
+        <Controller
+          name="technologies"
+          control={control}
+          render={({ field }) => (
+            <SuggestInput
+              label="Technologies"
+              placeholder="Choisir, ou saisir puis Entrée"
+              suggestions={TECHNOLOGIES}
+              multiple
+              value={field.value || ''}
+              onChange={field.onChange}
+              error={errors.technologies?.message}
+            />
+          )}
         />
 
         {!proposal && (
@@ -183,7 +204,7 @@ export function ProjectFormModal({
             Annuler
           </Button>
           <Button variant="primary" size="sm" type="submit" isLoading={isLoading}>
-            {isEditMode ? 'Enregistrer les modifications' : proposal ? 'Envoyer la proposition' : 'Créer le Projet'}
+            {isEditMode ? 'Enregistrer les modifications' : isResubmit ? 'Renvoyer la proposition' : proposal ? 'Envoyer la proposition' : 'Créer le Projet'}
           </Button>
         </div>
       </form>

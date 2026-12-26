@@ -15,6 +15,8 @@ import { notificationService, notifyNotificationsChanged } from '../../features/
 const TYPE_CONFIG = {
   TASK_ASSIGNED: { label: 'Tâche', icon: CheckSquare, variant: 'primary' },
   DELIVERABLE_REVIEWED: { label: 'Livrable', icon: FileText, variant: 'accent' },
+  PROJECT_STATUS_CHANGED: { label: 'Statut', icon: CheckSquare, variant: 'primary' },
+  DEADLINE_SOON: { label: 'Deadline', icon: CheckSquare, variant: 'warning' },
   PROJECT_MEMBER_ADDED: { label: 'Projet', icon: UserPlus, variant: 'success' },
   SYSTEM: { label: 'Système', icon: Info, variant: 'default' },
 }

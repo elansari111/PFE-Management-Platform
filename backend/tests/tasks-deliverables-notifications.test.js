@@ -149,6 +149,7 @@ describe('Tasks, Deliverables, Users, Notifications & Actuator', () => {
     expect(listRes.body).toHaveLength(1)
     expect(listRes.body[0].read).toBe(false)
 
+    mockQuery.mockResolvedValueOnce([]) // aucune deadline proche
     mockQuery.mockResolvedValueOnce([{ count: 3 }])
     const countRes = await request(app)
       .get('/api/v1/notifications/unread-count')

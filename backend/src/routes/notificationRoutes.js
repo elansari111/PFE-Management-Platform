@@ -1,8 +1,9 @@
 import { Router } from 'express'
 import { query } from '../config/db.js'
 import { authenticateJWT } from '../middleware/auth.js'
-import { mapNotification } from '../services/notificationService.js'
+import { mapNotification, notifyUpcomingDeadlines } from '../services/notificationService.js'
 import { NotFoundError } from '../utils/errors.js'
+import { logger } from '../utils/logger.js'
 
 const router = Router()
 
@@ -22,6 +23,9 @@ router.get('/', authenticateJWT, async (req, res, next) => {
 
 router.get('/unread-count', authenticateJWT, async (req, res, next) => {
   try {
+    await notifyUpcomingDeadlines(req.user.id).catch((err) =>
+      logger.error(`Alertes de deadline impossibles : ${err.message}`)
+    )
     const rows = await query(
       'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL',
       [req.user.id]

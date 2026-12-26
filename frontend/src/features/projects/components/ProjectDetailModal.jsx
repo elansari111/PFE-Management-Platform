@@ -74,6 +74,19 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
     }
   }
 
+  const isStudent = !isMockEnabled() && user?.role === 'STUDENT'
+  const isAlreadyMember = members.some((m) => m.userId === user?.id)
+
+  const handleJoinProject = async () => {
+    try {
+      await projectService.joinProject(project.id)
+      toast.success('Projet choisi avec succès !')
+      await fetchMembers()
+    } catch (err) {
+      toast.error(err?.message || 'Impossible de choisir ce projet.')
+    }
+  }
+
   const statusVariant = (status) => {
     switch (status) {
       case 'APPROVED':
@@ -121,6 +134,11 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
             <Button variant="outline" size="sm" onClick={onClose}>
               Fermer
             </Button>
+            {isStudent && !isAlreadyMember && (
+              <Button variant="primary" size="sm" onClick={handleJoinProject}>
+                Choisir ce projet
+              </Button>
+            )}
             {onEdit && (
               <Button
                 variant="primary"
@@ -148,6 +166,16 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
             <p className="text-xs text-slate-500">
               Créé le {formatDate(project.createdAt)}
             </p>
+            {project.githubUrl && (
+              <a
+                href={project.githubUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#0DAD98] hover:underline"
+              >
+                {project.githubUrl}
+              </a>
+            )}
           </div>
           <Badge variant={statusVariant(project.status)} size="md" dot>
             {project.status}

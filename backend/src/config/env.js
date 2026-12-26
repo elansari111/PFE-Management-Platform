@@ -44,4 +44,9 @@ export const env = {
     projectId: process.env.FIREBASE_PROJECT_ID || '',
     credentialsPath: process.env.GOOGLE_APPLICATION_CREDENTIALS || '',
   },
+  ai: {
+    provider: (process.env.AI_PROVIDER || 'groq').toLowerCase(),
+    apiKey: process.env.AI_API_KEY || '',
+    model: process.env.AI_MODEL || 'llama-3.3-70b-versatile',
+  },
 }

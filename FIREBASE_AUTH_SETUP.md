@@ -92,7 +92,7 @@ GOOGLE_APPLICATION_CREDENTIALS=C:/Users/MSI/firebase-keys/firebase-admin.json
 
 ## 5. Migrations MySQL
 
-La migration non destructive [backend/db/migrations/V8__add_google_auth_fields.sql](backend/db/migrations/V8__add_google_auth_fields.sql) :
+La migration non destructive [backend/db/migrations/V9__add_google_auth_fields.sql](backend/db/migrations/V9__add_google_auth_fields.sql) :
 - Ajoute `firebase_uid VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL` avec contrainte `UNIQUE (uq_users_firebase_uid)` (comparaison sensible à la casse).
 - Ajoute `avatar_url VARCHAR(500) NULL`.
 - Modifie `password VARCHAR(255) NULL` pour autoriser les comptes Google sans mot de passe local tout en préservant les mots de passe existants.

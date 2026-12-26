@@ -1,23 +1,6 @@
-# ==============================================================================
-# PFE Management Platform - Docker Compose PRODUCTION
-# ------------------------------------------------------------------------------
-# Utilisé par le pipeline CD (.github/workflows/cd.yml), copié sur le serveur
-# dans /opt/pfe/docker-compose.prod.yml.
-#
-# Différences avec docker-compose.yml (local) :
-#   - "image:" pointe vers GHCR (aucun "build:" : les images sont déjà construites
-#     par la CI/CD) ;
-#   - MySQL n'expose AUCUN port vers l'extérieur (accès interne au réseau Docker) ;
-#   - toutes les variables sont lues depuis le fichier .env présent dans /opt/pfe
-#     (docker compose lit automatiquement ./.env) ;
-#   - le tag d'image est piloté par la variable IMAGE_TAG (injectée par le CD).
-# ==============================================================================
 name: pfe-management
 
 services:
-  # ----------------------------------------------------------------------------
-  # Base de données MySQL 8.4
-  # ----------------------------------------------------------------------------
   db:
     image: mysql:8.4
     container_name: pfe-db
@@ -29,20 +12,14 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD}
     volumes:
       - db_data:/var/lib/mysql
-    networks:
-      - pfe-net
-    # Aucune section "ports" : le port 3306 n'est accessible que depuis le
-    # réseau Docker interne (pas d'exposition sur Internet).
+    networks: [pfe-net]
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 30s
 
-  # ----------------------------------------------------------------------------
-  # Backend Spring Boot (image GHCR)
-  # ----------------------------------------------------------------------------
   backend:
     image: ghcr.io/elansari111/pfe-backend:${IMAGE_TAG:-latest}
     container_name: pfe-backend
@@ -60,12 +37,10 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       UPLOAD_DIR: /app/uploads
     volumes:
-      # Persistance des fichiers téléversés (survit aux redéploiements).
       - uploads_data:/app/uploads
     ports:
       - "8080:8080"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
       interval: 15s
@@ -73,9 +48,6 @@ services:
       retries: 10
       start_period: 60s
 
-  # ----------------------------------------------------------------------------
-  # Frontend React servi par nginx (image GHCR)
-  # ----------------------------------------------------------------------------
   frontend:
     image: ghcr.io/elansari111/pfe-frontend:${IMAGE_TAG:-latest}
     container_name: pfe-frontend
@@ -84,10 +56,8 @@ services:
       backend:
         condition: service_healthy
     ports:
-      # Port 3000 côté serveur -> 80 dans le conteneur nginx.
       - "3000:80"
-    networks:
-      - pfe-net
+    networks: [pfe-net]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
       interval: 30s
@@ -95,16 +65,91 @@ services:
       retries: 3
       start_period: 10s
 
-# ------------------------------------------------------------------------------
-# Volumes nommés (données persistantes)
-# ------------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: pfe-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [pfe-net]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: pfe-alertmanager
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    networks: [pfe-net]
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: pfe-node-exporter
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro
+    networks: [pfe-net]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: pfe-cadvisor
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks: [pfe-net]
+
+  loki:
+    image: grafana/loki:3.2.1
+    container_name: pfe-loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    networks: [pfe-net]
+
+  promtail:
+    image: grafana/promtail:3.2.1
+    container_name: pfe-promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [pfe-net]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: pfe-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?definir GRAFANA_ADMIN_PASSWORD dans .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks: [pfe-net]
+
 volumes:
   db_data:
   uploads_data:
+  prometheus_data:
+  loki_data:
+  grafana_data:
 
-# ------------------------------------------------------------------------------
-# Réseau interne
-# ------------------------------------------------------------------------------
 networks:
   pfe-net:
     driver: bridge

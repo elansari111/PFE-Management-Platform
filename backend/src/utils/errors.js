@@ -1,3 +1,5 @@
+import { logger } from './logger.js'
+
 export class AppError extends Error {
   constructor(status, message, errors = null) {
     super(message)
@@ -63,7 +65,7 @@ export function errorHandler(err, _req, res, _next) {
     })
   }
 
-  console.error('Unhandled error:', err)
+  logger.error(`Erreur non gérée : ${String(err?.stack || err).replace(/\s*\n\s*/g, ' | ')}`)
   return res.status(500).json({
     status: 500,
     message: 'Une erreur interne est survenue.',

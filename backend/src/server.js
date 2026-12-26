@@ -1,23 +1,24 @@
 import { env } from './config/env.js'
 import { closePool, runMigrations } from './config/db.js'
 import { createApp } from './app.js'
+import { logger } from './utils/logger.js'
 
 async function start() {
   try {
     await runMigrations()
-    console.log('Migrations SQL vérifiées avec succès.')
+    logger.info('Migrations SQL vérifiées avec succès.')
   } catch (err) {
-    console.error('Échec de la connexion/migration MySQL au démarrage:', err.message)
+    logger.error(`Échec de la connexion/migration MySQL au démarrage: ${err.message}`)
     process.exit(1)
   }
 
   const app = createApp()
   const server = app.listen(env.port, () => {
-    console.log(`Backend Express démarré sur http://localhost:${env.port}`)
+    logger.info(`Backend Express démarré sur http://localhost:${env.port}`)
   })
 
   const shutdown = async () => {
-    console.log('Arrêt gracieux du serveur...')
+    logger.info('Arrêt gracieux du serveur...')
     server.close(async () => {
       await closePool()
       process.exit(0)

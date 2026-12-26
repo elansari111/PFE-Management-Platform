@@ -12,7 +12,9 @@ import deliverableRoutes from './routes/deliverableRoutes.js'
 import userRoutes from './routes/userRoutes.js'
 import notificationRoutes from './routes/notificationRoutes.js'
 import supervisionRoutes from './routes/supervisionRoutes.js'
+import aiRoutes from './routes/aiRoutes.js'
 import { errorHandler, NotFoundError } from './utils/errors.js'
+import { logger } from './utils/logger.js'
 
 const register = new client.Registry()
 client.collectDefaultMetrics({ register, labels: { application: 'pfe-backend' } })
@@ -30,7 +32,16 @@ export function createApp() {
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || env.corsAllowedOrigins.includes('*') || env.corsAllowedOrigins.includes(origin)) {
+        const isVercelOrigin =
+          origin &&
+          (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+            (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`))
+        if (
+          !origin ||
+          env.corsAllowedOrigins.includes('*') ||
+          env.corsAllowedOrigins.includes(origin) ||
+          isVercelOrigin
+        ) {
           return callback(null, true)
         }
         return callback(new Error('Origine CORS non autorisée'))
@@ -38,6 +49,19 @@ export function createApp() {
       credentials: true,
     })
   )
+
+  // Journal des requêtes HTTP (sans la query string ni les en-têtes)
+  app.use((req, res, next) => {
+    const start = Date.now()
+    res.on('finish', () => {
+      const url = req.originalUrl.split('?')[0]
+      if (url.startsWith('/actuator')) return
+      const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'
+      const user = req.user?.id ?? '-'
+      logger[level](`${req.method} ${url} status=${res.statusCode} duree=${Date.now() - start}ms user=${user}`)
+    })
+    next()
+  })
 
   app.use(express.json({ limit: '2mb' }))
   app.use(express.urlencoded({ extended: true }))
@@ -96,6 +120,7 @@ export function createApp() {
   app.use('/api/v1/users', userRoutes)
   app.use('/api/v1/notifications', notificationRoutes)
   app.use('/api/v1/supervision', supervisionRoutes)
+  app.use('/api/v1/ai', aiRoutes)
 
   // 404 fallback
   app.use((_req, _res, next) => {
@@ -105,3 +130,5 @@ export function createApp() {
   app.use(errorHandler)
   return app
 }
+
+export default createApp()

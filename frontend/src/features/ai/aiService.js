@@ -10,6 +10,15 @@ export const aiService = {
     return response.data
   },
 
+  async getHistory(projectId) {
+    const res = await apiClient.get('/ai/history', { params: { projectId: projectId || undefined } })
+    return res.data
+  },
+
+  async clearHistory(projectId) {
+    await apiClient.delete('/ai/history', { params: { projectId: projectId || undefined } })
+  },
+
   async chat({ projectId, githubUrl, mode = 'chat', message, history = [] }) {
     if (isMockEnabled()) {
       return {

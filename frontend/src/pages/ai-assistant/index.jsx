@@ -25,6 +25,15 @@ const FOLLOW_UP_CHIPS = [
   'Planifier la semaine',
 ]
 
+const WELCOME = {
+  id: 'welcome',
+  role: 'assistant',
+  time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+  content:
+    'Bonjour ! Je suis votre AI Encadrant. Posez-moi une question sur votre projet, vos tâches, vos livrables ou votre soutenance.',
+  source: 'system',
+}
+
 export function AIAssistantPage() {
   const { user } = useAuth()
   const toast = useToast()
@@ -32,16 +41,8 @@ export function AIAssistantPage() {
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [projectTitle, setProjectTitle] = useState('Mon projet')
   const [aiStatus, setAiStatus] = useState(null)
-  const [messages, setMessages] = useState([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-      content:
-        'Bonjour ! Je suis votre AI Encadrant. Posez-moi une question sur votre projet, vos tâches, vos livrables ou votre soutenance.',
-      source: 'system',
-    },
-  ])
+  const [messages, setMessages] = useState([WELCOME])
+  const [projects, setProjects] = useState([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [pendingAction, setPendingAction] = useState(null)
@@ -56,6 +57,7 @@ export function AIAssistantPage() {
         aiService.getStatus().catch(() => null),
       ])
       const list = projRes?.content || []
+      setProjects(list)
       if (list.length > 0) {
         setSelectedProjectId(String(list[0].id))
         setProjectTitle(list[0].title || 'Mon projet')
@@ -69,6 +71,45 @@ export function AIAssistantPage() {
   useEffect(() => {
     loadInit()
   }, [loadInit])
+
+  // Recharge la conversation enregistrée du projet choisi
+  useEffect(() => {
+    let current = true
+    Promise.resolve(aiService.getHistory?.(selectedProjectId))
+      .then((history) => {
+        if (!current || !Array.isArray(history)) return
+        setMessages([
+          WELCOME,
+          ...history.map((m) => ({
+            id: `h-${m.id}`,
+            role: m.role,
+            content: m.content,
+            time: new Date(m.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
+          })),
+        ])
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [selectedProjectId])
+
+  const changeProject = (id) => {
+    setSelectedProjectId(id)
+    setProjectTitle(projects.find((p) => String(p.id) === id)?.title || 'Mon projet')
+    setMessages([WELCOME])
+    setPendingAction(null)
+  }
+
+  const clearHistory = async () => {
+    try {
+      await aiService.clearHistory(selectedProjectId)
+      setMessages([WELCOME])
+      setPendingAction(null)
+    } catch {
+      toast.error('Impossible d’effacer la conversation.')
+    }
+  }
 
   const sendMessage = async (text, mode = 'chat') => {
     const trimmed = text.trim()
@@ -155,6 +196,33 @@ export function AIAssistantPage() {
               ? `LLM actif : ${aiStatus.provider} (${aiStatus.model})`
               : 'Mode local (sans clé API)'}
           </span>
+        </div>
+      )}
+
+      {/* Choix du projet et effacement de la conversation */}
+      {projects.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <select
+            aria-label="Projet"
+            value={selectedProjectId}
+            disabled={sending}
+            onChange={(e) => changeProject(e.target.value)}
+            className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-slate-900 max-w-full"
+          >
+            {projects.map((p) => (
+              <option key={p.id} value={String(p.id)}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={sending}
+            onClick={clearHistory}
+            className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+          >
+            Effacer la conversation
+          </button>
         </div>
       )}
 

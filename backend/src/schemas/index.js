@@ -32,6 +32,10 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Le mot de passe est obligatoire'),
 })
 
+export const googleAuthSchema = z.object({
+  idToken: z.string().trim().min(20, 'Jeton Google manquant ou invalide').max(4096),
+})
+
 export const updateProfileSchema = z.object({
   firstName: z.string().trim().min(2, 'Le prénom doit contenir au moins 2 caractères').max(100),
   lastName: z.string().trim().min(2, 'Le nom doit contenir au moins 2 caractères').max(100),

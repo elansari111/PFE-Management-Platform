@@ -13,10 +13,11 @@ import {
 import { useAuth } from '../../context'
 import Scene from '../../components/Scene'
 import { Brand, Theme } from '../../components/Brand'
+import { GoogleAuthButton } from '../../components/auth'
 import { Button, useToast } from '../../components/ui'
 
 export function AuthPage() {
-  const { login, register, isAuthenticated, user, logout } = useAuth()
+  const { login, register, loginWithGoogle, isAuthenticated, user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const toast = useToast()
@@ -29,9 +30,11 @@ export function AuthPage() {
     password: '',
   })
   const [isLoading, setIsLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState(null)
 
   const from = location.state?.from?.pathname || '/dashboard'
+  const isBusy = isLoading || isGoogleLoading
 
   const handleSubmit = async (e, credentials = formData) => {
     e.preventDefault()
@@ -68,6 +71,27 @@ export function AuthPage() {
       )
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleGoogleAuth = async () => {
+    setIsGoogleLoading(true)
+    setErrorMessage(null)
+
+    try {
+      const loggedUser = await loginWithGoogle()
+      toast.success(
+        'Connexion Google réussie',
+        `Bienvenue, ${loggedUser.firstName} ${loggedUser.lastName} (${loggedUser.role})`,
+      )
+      navigate(from, { replace: true })
+    } catch (err) {
+      console.error('Erreur authentification Google:', err)
+      setErrorMessage(
+        err.message || 'Impossible de finaliser la connexion avec Google.',
+      )
+    } finally {
+      setIsGoogleLoading(false)
     }
   }
 
@@ -169,7 +193,7 @@ export function AuthPage() {
             <button
               key={text}
               type="button"
-              disabled={isLoading}
+              disabled={isBusy}
               aria-pressed={isLoginMode === !i}
               onClick={() => switchMode(!i)}
             >
@@ -205,13 +229,21 @@ export function AuthPage() {
             {errorMessage}
           </div>
         )}
-        <button className="cta" disabled={isLoading}>
+        <button className="cta" disabled={isBusy}>
           {isLoading ? 'Envoi…' : isLoginMode ? 'Se connecter' : 'Créer mon compte étudiant'}
         </button>
+        <div className="auth-divider" aria-hidden="true">
+          <span>OU</span>
+        </div>
+        <GoogleAuthButton
+          onClick={handleGoogleAuth}
+          isLoading={isGoogleLoading}
+          disabled={isLoading}
+        />
         {import.meta.env.DEV &&
           isLoginMode &&
           ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
-            <fieldset className="quick-login" disabled={isLoading}>
+            <fieldset className="quick-login" disabled={isBusy}>
               <legend>Connexion rapide</legend>
               {[
                 ['Étudiant', 'student'],
@@ -237,7 +269,7 @@ export function AuthPage() {
           )}
         <div className="switchMode">
           {isLoginMode ? 'Pas encore de compte ? ' : 'Déjà inscrit ? '}
-          <button type="button" disabled={isLoading} onClick={() => switchMode(!isLoginMode)}>
+          <button type="button" disabled={isBusy} onClick={() => switchMode(!isLoginMode)}>
             {isLoginMode ? 'Créer un compte étudiant' : 'Se connecter'}
           </button>
         </div>

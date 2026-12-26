@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { User, Lock, Save } from 'lucide-react'
+import { User, Lock, Save, CheckCircle2, Link2 } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -11,6 +11,7 @@ import {
   Input,
   useToast,
 } from '../../components/ui'
+import { GoogleAuthButton } from '../../components/auth'
 import { profileService } from '../../features/profile'
 import { useAuth } from '../../context/useAuth'
 
@@ -222,6 +223,56 @@ function PasswordCard() {
   )
 }
 
+function GoogleLinkCard({ user, onLinkGoogle }) {
+  const toast = useToast()
+  const [isLinking, setIsLinking] = useState(false)
+
+  const handleLink = async () => {
+    setIsLinking(true)
+    try {
+      await onLinkGoogle()
+      toast.success(
+        'Compte Google associé',
+        'Vous pouvez désormais vous connecter avec Google ou avec votre mot de passe.',
+      )
+    } catch (err) {
+      toast.error('Association impossible', err.message || "L'association Google a échoué.")
+    } finally {
+      setIsLinking(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Link2 className="h-5 w-5" aria-hidden="true" />
+          Connexion Google
+        </CardTitle>
+        <CardDescription>
+          Associez votre compte Google ({user.email}) pour vous connecter en un clic tout en conservant votre rôle et vos accès.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {user.hasGoogleLinked ? (
+          <div className="flex items-center gap-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>Votre compte Google est déjà associé à ce profil.</span>
+          </div>
+        ) : (
+          <div className="max-w-xs">
+            <GoogleAuthButton
+              onClick={handleLink}
+              isLoading={isLinking}
+              label="Associer mon compte Google"
+            />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function ProfilePage() {
   const auth = useAuth()
   const user = auth?.user
@@ -238,7 +289,8 @@ export function ProfilePage() {
       </div>
 
       <ProfileInfoCard key={user.id} user={user} onUpdated={auth.updateUser} />
-      <PasswordCard />
+      {user.hasPassword !== false && <PasswordCard />}
+      <GoogleLinkCard user={user} onLinkGoogle={auth.linkGoogleAccount} />
     </div>
   )
 }

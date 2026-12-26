@@ -131,6 +131,21 @@ export function ProjectsPage({ query = '' }) {
   }, [loadProjects])
 
   // Gestion de la création / modification
+  const handleResubmit = async (request) => {
+    try {
+      if (request.kind === 'JOIN') {
+        await projectService.joinProject(request.projectId)
+        toast.success('Demande renvoyée à l’encadrement.')
+        return
+      }
+      setSelectedProject(await projectService.getProjectById(request.projectId))
+      setFormApiErrors(null)
+      setIsFormOpen(true)
+    } catch (err) {
+      toast.error(err?.message || 'Impossible de redemander.')
+    }
+  }
+
   const handleOpenCreate = () => {
     setSelectedProject(null)
     setFormApiErrors(null)
@@ -157,7 +172,12 @@ export function ProjectsPage({ query = '' }) {
     setIsActionLoading(true)
     setFormApiErrors(null)
     try {
-      if (selectedProject?.id) {
+      if (isStudent) {
+        await projectService.proposeProject(formData, selectedProject?.id)
+        setIsFormOpen(false)
+        setRequestsKey((k) => k + 1)
+        toast.success('Proposition envoyée à l’encadrement.')
+      } else if (selectedProject?.id) {
         // Mise à jour
         const updated = await projectService.updateProject(selectedProject.id, formData)
         setIsFormOpen(false)
@@ -165,11 +185,6 @@ export function ProjectsPage({ query = '' }) {
           'Projet modifié avec succès',
           `Le projet "${updated.title}" a été mis à jour.`,
         )
-      } else if (isStudent) {
-        await projectService.proposeProject(formData)
-        setIsFormOpen(false)
-        setRequestsKey((k) => k + 1)
-        toast.success('Proposition envoyée à l’encadrement.')
       } else {
         // Création
         const created = await projectService.createProject(formData)
@@ -291,6 +306,7 @@ export function ProjectsPage({ query = '' }) {
           canDecide={canEdit}
           refreshKey={requestsKey}
           onDecided={() => loadProjects(pagination.pageNumber)}
+          onResubmit={handleResubmit}
         />
       )}
 

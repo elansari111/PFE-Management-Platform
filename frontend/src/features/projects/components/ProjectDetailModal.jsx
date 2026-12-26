@@ -183,9 +183,17 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
         </div>
 
         {(project.category || project.technologies) && (
-          <div className="space-y-1 text-xs sm:text-sm text-slate-700">
-            {project.category && <p>Catégorie : {project.category}</p>}
-            {project.technologies && <p>Technologies : {project.technologies}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            {project.category && <Badge variant="primary">{project.category}</Badge>}
+            {(project.technologies || '')
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .map((t) => (
+                <Badge key={t} variant="outline">
+                  {t}
+                </Badge>
+              ))}
           </div>
         )}
 

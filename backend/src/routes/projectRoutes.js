@@ -11,7 +11,7 @@ import {
 } from '../schemas/index.js'
 import { assertStudentIsFree, createRequest } from '../services/requestService.js'
 import { notifyProjectMemberAdded, notifyProjectStatusChanged } from '../services/notificationService.js'
-import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js'
 import { buildPageResponse, parsePagination } from '../utils/pagination.js'
 
 const router = Router()
@@ -201,6 +201,43 @@ router.post(
       await createRequest(result.insertId, req.user.id, 'PROPOSAL', title)
       const [created] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [result.insertId])
       return res.status(201).json(mapProjectResponse(created))
+    } catch (err) {
+      return next(err)
+    }
+  }
+)
+
+// Un étudiant corrige sa proposition refusée et la renvoie
+router.put(
+  '/:id/repropose',
+  authenticateJWT,
+  authorizeRoles('STUDENT'),
+  validateBody(projectCreateSchema),
+  async (req, res, next) => {
+    try {
+      const id = Number(req.params.id)
+      const { title, description, startDate, endDate, githubUrl, category, technologies } = req.body
+      if (startDate && endDate && startDate > endDate) {
+        throw new BadRequestError('La date de fin doit être postérieure à la date de début')
+      }
+      const [last] = await query(
+        "SELECT user_id, status FROM project_requests WHERE project_id = ? AND kind = 'PROPOSAL' ORDER BY id DESC LIMIT 1",
+        [id]
+      )
+      if (!last || last.user_id !== req.user.id || last.status !== 'REJECTED') {
+        throw new ForbiddenError('Seule votre proposition refusée peut être renvoyée')
+      }
+      await assertStudentIsFree(req.user.id)
+      const dup = await query('SELECT id FROM projects WHERE title = ? AND id <> ?', [title, id])
+      if (dup.length > 0) throw new ConflictError('Un projet avec ce titre existe déjà')
+
+      await query(
+        "UPDATE projects SET title = ?, description = ?, status = 'PROPOSED', start_date = ?, end_date = ?, github_url = ?, category = ?, technologies = ? WHERE id = ?",
+        [title, description ?? null, startDate ?? null, endDate ?? null, githubUrl || null, category || null, technologies || null, id]
+      )
+      await createRequest(id, req.user.id, 'PROPOSAL', title)
+      const [updated] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [id])
+      return res.status(200).json(mapProjectResponse(updated))
     } catch (err) {
       return next(err)
     }

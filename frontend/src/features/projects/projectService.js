@@ -200,10 +200,12 @@ export const projectService = {
     return true
   },
 
-  async proposeProject(projectData) {
+  async proposeProject(projectData, rejectedId = null) {
     const fields = ['title', 'description', 'startDate', 'endDate', 'githubUrl', 'category', 'technologies']
     const payload = Object.fromEntries(fields.map((f) => [f, projectData[f]?.trim() || null]))
-    const response = await apiClient.post('/projects/propose', payload)
+    const response = rejectedId
+      ? await apiClient.put(`/projects/${rejectedId}/repropose`, payload)
+      : await apiClient.post('/projects/propose', payload)
     return response.data
   },
 

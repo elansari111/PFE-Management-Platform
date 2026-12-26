@@ -18,6 +18,8 @@ export const projectSchema = z
     ),
     startDate: z.string().optional().or(z.literal('')),
     endDate: z.string().optional().or(z.literal('')),
+    category: z.string().max(100, 'Maximum 100 caractères').optional(),
+    technologies: z.string().max(300, 'Maximum 300 caractères').optional(),
     githubUrl: z
       .string()
       .trim()

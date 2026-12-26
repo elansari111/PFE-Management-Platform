@@ -80,10 +80,10 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
   const handleJoinProject = async () => {
     try {
       await projectService.joinProject(project.id)
-      toast.success('Projet choisi avec succès !')
+      toast.success('Demande envoyée à l’encadrement.')
       await fetchMembers()
     } catch (err) {
-      toast.error(err?.message || 'Impossible de choisir ce projet.')
+      toast.error(err?.message || 'Impossible d’envoyer la demande.')
     }
   }
 
@@ -136,7 +136,7 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
             </Button>
             {isStudent && !isAlreadyMember && (
               <Button variant="primary" size="sm" onClick={handleJoinProject}>
-                Choisir ce projet
+                Demander à rejoindre
               </Button>
             )}
             {onEdit && (
@@ -181,6 +181,13 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
             {project.status}
           </Badge>
         </div>
+
+        {(project.category || project.technologies) && (
+          <div className="space-y-1 text-xs sm:text-sm text-slate-700">
+            {project.category && <p>Catégorie : {project.category}</p>}
+            {project.technologies && <p>Technologies : {project.technologies}</p>}
+          </div>
+        )}
 
         {/* Description */}
         <div className="space-y-2">

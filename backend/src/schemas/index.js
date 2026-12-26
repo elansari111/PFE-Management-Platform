@@ -49,6 +49,8 @@ export const projectCreateSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format de date attendu : YYYY-MM-DD').optional().nullable(),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format de date attendu : YYYY-MM-DD').optional().nullable(),
   githubUrl: z.string().trim().max(300).optional().nullable(),
+  category: z.string().trim().max(100).optional().nullable(),
+  technologies: z.string().trim().max(300).optional().nullable(),
 })
 
 export const projectUpdateSchema = projectCreateSchema.extend({
@@ -110,4 +112,8 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, 'Lien invalide'),
   password: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères').max(100),
+})
+
+export const requestDecisionSchema = z.object({
+  decision: z.enum(['ACCEPTED', 'REJECTED']),
 })

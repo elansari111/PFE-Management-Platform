@@ -9,6 +9,7 @@ import {
   projectMemberSchema,
   projectUpdateSchema,
 } from '../schemas/index.js'
+import { assertStudentIsFree, createRequest } from '../services/requestService.js'
 import { notifyProjectMemberAdded, notifyProjectStatusChanged } from '../services/notificationService.js'
 import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js'
 import { buildPageResponse, parsePagination } from '../utils/pagination.js'
@@ -30,6 +31,8 @@ function mapProjectResponse(row) {
     startDate: formatDate(row.start_date),
     endDate: formatDate(row.end_date),
     githubUrl: row.github_url || null,
+    category: row.category || null,
+    technologies: row.technologies || null,
     membersCount: Number(row.members_count || 0),
     tasksCount: Number(row.tasks_count || 0),
     deliverablesCount: Number(row.deliverables_count || 0),
@@ -162,50 +165,42 @@ router.delete(
   }
 )
 
-// Permet à un étudiant de choisir un seul projet PFE
+// Un étudiant demande à rejoindre un projet : un encadrant ou un admin décide
+router.post('/:projectId/join', authenticateJWT, authorizeRoles('STUDENT'), async (req, res, next) => {
+  try {
+    const projectId = Number(req.params.projectId)
+    const [project] = await query('SELECT id, title FROM projects WHERE id = ?', [projectId])
+    if (!project) throw new NotFoundError('Projet introuvable')
+    await assertStudentIsFree(req.user.id)
+    return res.status(201).json(await createRequest(projectId, req.user.id, 'JOIN', project.title))
+  } catch (err) {
+    return next(err)
+  }
+})
+
+// Un étudiant propose son propre sujet
 router.post(
-  '/:projectId/join',
+  '/propose',
   authenticateJWT,
   authorizeRoles('STUDENT'),
+  validateBody(projectCreateSchema),
   async (req, res, next) => {
     try {
-      const projectId = Number(req.params.projectId)
-      const userId = req.user.id
-
-      const projects = await query('SELECT id, title FROM projects WHERE id = ?', [projectId])
-      if (projects.length === 0) throw new NotFoundError('Projet introuvable')
-
-      const studentProjects = await query(
-        'SELECT project_id FROM project_members WHERE user_id = ?',
-        [userId]
-      )
-      if (studentProjects.length > 0) {
-        throw new ConflictError(
-          'Vous avez déjà choisi un projet PFE. Un seul projet est autorisé par étudiant.'
-        )
+      const { title, description, startDate, endDate, githubUrl, category, technologies } = req.body
+      if (startDate && endDate && startDate > endDate) {
+        throw new BadRequestError('La date de fin doit être postérieure à la date de début')
       }
+      await assertStudentIsFree(req.user.id)
+      const dup = await query('SELECT id FROM projects WHERE title = ?', [title])
+      if (dup.length > 0) throw new ConflictError('Un projet avec ce titre existe déjà')
 
-      await query('INSERT INTO project_members (project_id, user_id) VALUES (?, ?)', [
-        projectId,
-        userId,
-      ])
-
-      const [member] = await query(
-        `SELECT pm.user_id, pm.joined_at, u.first_name, u.last_name, u.email, u.role
-         FROM project_members pm
-         JOIN users u ON u.id = pm.user_id
-         WHERE pm.project_id = ? AND pm.user_id = ?`,
-        [projectId, userId]
+      const result = await query(
+        'INSERT INTO projects (title, description, status, start_date, end_date, github_url, category, technologies) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [title, description ?? null, 'PROPOSED', startDate ?? null, endDate ?? null, githubUrl || null, category || null, technologies || null]
       )
-
-      return res.status(201).json({
-        userId: member.user_id,
-        firstName: member.first_name,
-        lastName: member.last_name,
-        email: member.email,
-        role: member.role,
-        joinedAt: member.joined_at,
-      })
+      await createRequest(result.insertId, req.user.id, 'PROPOSAL', title)
+      const [created] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [result.insertId])
+      return res.status(201).json(mapProjectResponse(created))
     } catch (err) {
       return next(err)
     }
@@ -278,7 +273,7 @@ router.post(
   validateBody(projectCreateSchema),
   async (req, res, next) => {
     try {
-      const { title, description, status, startDate, endDate, githubUrl } = req.body
+      const { title, description, status, startDate, endDate, githubUrl, category, technologies } = req.body
       if (startDate && endDate && startDate > endDate) {
         throw new BadRequestError('La date de fin doit être postérieure à la date de début')
       }
@@ -289,8 +284,8 @@ router.post(
       }
 
       const result = await query(
-        'INSERT INTO projects (title, description, status, start_date, end_date, github_url) VALUES (?, ?, ?, ?, ?, ?)',
-        [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null]
+        'INSERT INTO projects (title, description, status, start_date, end_date, github_url, category, technologies) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null, category || null, technologies || null]
       )
       const [created] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [result.insertId])
       return res.status(201).json(mapProjectResponse(created))
@@ -308,7 +303,7 @@ router.put(
   async (req, res, next) => {
     try {
       const id = Number(req.params.id)
-      const { title, description, status, startDate, endDate, githubUrl } = req.body
+      const { title, description, status, startDate, endDate, githubUrl, category, technologies } = req.body
       if (startDate && endDate && startDate > endDate) {
         throw new BadRequestError('La date de fin doit être postérieure à la date de début')
       }
@@ -322,8 +317,8 @@ router.put(
       }
 
       await query(
-        'UPDATE projects SET title = ?, description = ?, status = ?, start_date = ?, end_date = ?, github_url = ? WHERE id = ?',
-        [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null, id]
+        'UPDATE projects SET title = ?, description = ?, status = ?, start_date = ?, end_date = ?, github_url = ?, category = ?, technologies = ? WHERE id = ?',
+        [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null, category || null, technologies || null, id]
       )
       if (status !== existing[0].status) {
         await notifyProjectStatusChanged(id, title, status, req.user.id)

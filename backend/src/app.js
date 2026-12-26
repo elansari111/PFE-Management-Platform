@@ -7,6 +7,7 @@ import { query } from './config/db.js'
 import { openApiSpec } from './config/swagger.js'
 import authRoutes from './routes/authRoutes.js'
 import projectRoutes from './routes/projectRoutes.js'
+import requestRoutes from './routes/requestRoutes.js'
 import taskRoutes from './routes/taskRoutes.js'
 import deliverableRoutes from './routes/deliverableRoutes.js'
 import userRoutes from './routes/userRoutes.js'
@@ -115,6 +116,7 @@ export function createApp() {
   // API v1 Routes
   app.use('/api/v1/auth', authRoutes)
   app.use('/api/v1/projects', projectRoutes)
+  app.use('/api/v1/requests', requestRoutes)
   app.use('/api/v1/tasks', taskRoutes)
   app.use('/api/v1/deliverables', deliverableRoutes)
   app.use('/api/v1/users', userRoutes)

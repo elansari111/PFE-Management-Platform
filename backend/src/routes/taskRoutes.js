@@ -3,6 +3,7 @@ import { query } from '../config/db.js'
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js'
 import { validateBody } from '../middleware/validate.js'
 import { taskCreateSchema, taskStatusSchema, taskUpdateSchema } from '../schemas/index.js'
+import { assertProjectAccess, isStudent, MEMBER_PROJECTS } from '../services/accessService.js'
 import { notifyTaskAssigned } from '../services/notificationService.js'
 import { NotFoundError } from '../utils/errors.js'
 import { buildPageResponse, parsePagination } from '../utils/pagination.js'
@@ -63,6 +64,11 @@ router.get('/', authenticateJWT, async (req, res, next) => {
       params.push(Number(req.query.assigneeId))
     }
 
+    if (isStudent(req.user)) {
+      conditions.push(`(t.assigned_to = ? OR t.project_id IN (${MEMBER_PROJECTS}))`)
+      params.push(req.user.id, req.user.id)
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
     const countRows = await query(`SELECT COUNT(*) AS total FROM tasks t ${whereClause}`, params)
     const total = countRows[0].total
@@ -83,6 +89,7 @@ router.get('/:id', authenticateJWT, async (req, res, next) => {
     const id = Number(req.params.id)
     const rows = await query(`${TASK_SELECT} WHERE t.id = ?`, [id])
     if (rows.length === 0) throw new NotFoundError('Tâche introuvable')
+    if (rows[0].assigned_to !== req.user.id) await assertProjectAccess(req.user, rows[0].project_id)
     return res.status(200).json(mapTaskResponse(rows[0]))
   } catch (err) {
     return next(err)
@@ -176,8 +183,11 @@ router.patch(
   async (req, res, next) => {
     try {
       const id = Number(req.params.id)
-      const existing = await query('SELECT id FROM tasks WHERE id = ?', [id])
+      const existing = await query('SELECT project_id, assigned_to FROM tasks WHERE id = ?', [id])
       if (existing.length === 0) throw new NotFoundError('Tâche introuvable')
+      if (existing[0].assigned_to !== req.user.id) {
+        await assertProjectAccess(req.user, existing[0].project_id)
+      }
 
       await query('UPDATE tasks SET status = ? WHERE id = ?', [req.body.status, id])
       const [updated] = await query(`${TASK_SELECT} WHERE t.id = ?`, [id])

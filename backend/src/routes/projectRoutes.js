@@ -9,7 +9,7 @@ import {
   projectMemberSchema,
   projectUpdateSchema,
 } from '../schemas/index.js'
-import { notifyProjectMemberAdded } from '../services/notificationService.js'
+import { notifyProjectMemberAdded, notifyProjectStatusChanged } from '../services/notificationService.js'
 import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js'
 import { buildPageResponse, parsePagination } from '../utils/pagination.js'
 
@@ -313,7 +313,7 @@ router.put(
         throw new BadRequestError('La date de fin doit être postérieure à la date de début')
       }
 
-      const existing = await query('SELECT id FROM projects WHERE id = ?', [id])
+      const existing = await query('SELECT id, status FROM projects WHERE id = ?', [id])
       if (existing.length === 0) throw new NotFoundError('Projet introuvable')
 
       const dup = await query('SELECT id FROM projects WHERE title = ? AND id <> ?', [title, id])
@@ -325,6 +325,9 @@ router.put(
         'UPDATE projects SET title = ?, description = ?, status = ?, start_date = ?, end_date = ?, github_url = ? WHERE id = ?',
         [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null, id]
       )
+      if (status !== existing[0].status) {
+        await notifyProjectStatusChanged(id, title, status, req.user.id)
+      }
       const [updated] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [id])
       return res.status(200).json(mapProjectResponse(updated))
     } catch (err) {

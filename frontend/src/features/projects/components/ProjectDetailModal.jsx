@@ -44,7 +44,7 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
     fetchMembers()
     if (canManageMembers) {
       userService
-        .getAllUsers({ size: 100 })
+        .getUsers({ size: 100 })
         .then((res) => setAvailableUsers(res?.content || []))
         .catch(() => setAvailableUsers([]))
     }

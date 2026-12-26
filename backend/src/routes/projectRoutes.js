@@ -1,4 +1,6 @@
 import { Router } from 'express'
+import jwt from 'jsonwebtoken'
+import { env } from '../config/env.js'
 import { query } from '../config/db.js'
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js'
 import { validateBody } from '../middleware/validate.js'
@@ -27,6 +29,7 @@ function mapProjectResponse(row) {
     status: row.status,
     startDate: formatDate(row.start_date),
     endDate: formatDate(row.end_date),
+    githubUrl: row.github_url || null,
     membersCount: Number(row.members_count || 0),
     tasksCount: Number(row.tasks_count || 0),
     deliverablesCount: Number(row.deliverables_count || 0),
@@ -98,6 +101,16 @@ router.post(
         throw new ConflictError('Cet utilisateur est déjà membre du projet')
       }
 
+      if (users[0].role === 'STUDENT') {
+        const studentProjects = await query(
+          'SELECT project_id FROM project_members WHERE user_id = ?',
+          [userId]
+        )
+        if (studentProjects.length > 0) {
+          throw new ConflictError('Un étudiant ne peut être inscrit qu’à un seul projet PFE')
+        }
+      }
+
       await query('INSERT INTO project_members (project_id, user_id) VALUES (?, ?)', [
         projectId,
         userId,
@@ -149,12 +162,82 @@ router.delete(
   }
 )
 
+// Permet à un étudiant de choisir un seul projet PFE
+router.post(
+  '/:projectId/join',
+  authenticateJWT,
+  authorizeRoles('STUDENT'),
+  async (req, res, next) => {
+    try {
+      const projectId = Number(req.params.projectId)
+      const userId = req.user.id
+
+      const projects = await query('SELECT id, title FROM projects WHERE id = ?', [projectId])
+      if (projects.length === 0) throw new NotFoundError('Projet introuvable')
+
+      const studentProjects = await query(
+        'SELECT project_id FROM project_members WHERE user_id = ?',
+        [userId]
+      )
+      if (studentProjects.length > 0) {
+        throw new ConflictError(
+          'Vous avez déjà choisi un projet PFE. Un seul projet est autorisé par étudiant.'
+        )
+      }
+
+      await query('INSERT INTO project_members (project_id, user_id) VALUES (?, ?)', [
+        projectId,
+        userId,
+      ])
+
+      const [member] = await query(
+        `SELECT pm.user_id, pm.joined_at, u.first_name, u.last_name, u.email, u.role
+         FROM project_members pm
+         JOIN users u ON u.id = pm.user_id
+         WHERE pm.project_id = ? AND pm.user_id = ?`,
+        [projectId, userId]
+      )
+
+      return res.status(201).json({
+        userId: member.user_id,
+        firstName: member.first_name,
+        lastName: member.last_name,
+        email: member.email,
+        role: member.role,
+        joinedAt: member.joined_at,
+      })
+    } catch (err) {
+      return next(err)
+    }
+  }
+)
+
 // --- Projects CRUD ---
 router.get('/', async (req, res, next) => {
   try {
     const { page, size, offset, sortBy, direction } = parsePagination(req.query, 'projects')
     const conditions = []
     const params = []
+
+    // Si l'appelant est un STUDENT connecté qui a déjà choisi un projet, ne retourner que son projet
+    const authHeader = req.headers.authorization
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const payload = jwt.verify(authHeader.slice(7).trim(), env.jwt.secret)
+        if (payload.role === 'STUDENT' && payload.userId) {
+          const memberRows = await query(
+            'SELECT project_id FROM project_members WHERE user_id = ?',
+            [payload.userId]
+          )
+          if (memberRows.length > 0) {
+            conditions.push('p.id = ?')
+            params.push(memberRows[0].project_id)
+          }
+        }
+      } catch {
+        // Ignorer un token invalide sur route publique
+      }
+    }
 
     if (req.query.status) {
       conditions.push('p.status = ?')
@@ -195,7 +278,7 @@ router.post(
   validateBody(projectCreateSchema),
   async (req, res, next) => {
     try {
-      const { title, description, status, startDate, endDate } = req.body
+      const { title, description, status, startDate, endDate, githubUrl } = req.body
       if (startDate && endDate && startDate > endDate) {
         throw new BadRequestError('La date de fin doit être postérieure à la date de début')
       }
@@ -206,8 +289,8 @@ router.post(
       }
 
       const result = await query(
-        'INSERT INTO projects (title, description, status, start_date, end_date) VALUES (?, ?, ?, ?, ?)',
-        [title, description ?? null, status, startDate ?? null, endDate ?? null]
+        'INSERT INTO projects (title, description, status, start_date, end_date, github_url) VALUES (?, ?, ?, ?, ?, ?)',
+        [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null]
       )
       const [created] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [result.insertId])
       return res.status(201).json(mapProjectResponse(created))
@@ -225,7 +308,7 @@ router.put(
   async (req, res, next) => {
     try {
       const id = Number(req.params.id)
-      const { title, description, status, startDate, endDate } = req.body
+      const { title, description, status, startDate, endDate, githubUrl } = req.body
       if (startDate && endDate && startDate > endDate) {
         throw new BadRequestError('La date de fin doit être postérieure à la date de début')
       }
@@ -239,8 +322,8 @@ router.put(
       }
 
       await query(
-        'UPDATE projects SET title = ?, description = ?, status = ?, start_date = ?, end_date = ? WHERE id = ?',
-        [title, description ?? null, status, startDate ?? null, endDate ?? null, id]
+        'UPDATE projects SET title = ?, description = ?, status = ?, start_date = ?, end_date = ?, github_url = ? WHERE id = ?',
+        [title, description ?? null, status, startDate ?? null, endDate ?? null, githubUrl || null, id]
       )
       const [updated] = await query(`${PROJECT_SELECT} WHERE p.id = ?`, [id])
       return res.status(200).json(mapProjectResponse(updated))

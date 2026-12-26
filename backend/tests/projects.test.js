@@ -123,4 +123,17 @@ describe('Projects & Members API (/api/v1/projects)', () => {
       expect.arrayContaining([5, 'PROJECT_MEMBER_ADDED'])
     )
   })
+
+  it('POST /api/v1/projects/:projectId/join returns 409 if STUDENT already has a project', async () => {
+    const token = signToken({ id: 5, email: 'student@pfe.local', role: 'STUDENT' })
+    mockQuery
+      .mockResolvedValueOnce([{ id: 8, title: 'Projet 2' }]) // project exists
+      .mockResolvedValueOnce([{ project_id: 7 }]) // already member of project 7
+
+    const res = await request(app)
+      .post('/api/v1/projects/8/join')
+      .set('Authorization', `Bearer ${token}`)
+
+    expect(res.status).toBe(409)
+  })
 })

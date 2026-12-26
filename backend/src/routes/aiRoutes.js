@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { logger } from '../utils/logger.js'
 import { z } from 'zod'
 import { query } from '../config/db.js'
 import { env } from '../config/env.js'
@@ -43,6 +44,33 @@ router.get('/status', authenticateJWT, (_req, res) => {
     provider: env.ai.provider,
     model: env.ai.model,
   })
+})
+
+// Historique : chacun ne lit et n'efface que ses propres messages
+router.get('/history', authenticateJWT, async (req, res, next) => {
+  try {
+    const rows = await query(
+      'SELECT id, role, content, created_at FROM ai_messages WHERE user_id = ? AND project_id <=> ? ORDER BY id DESC LIMIT 40',
+      [req.user.id, Number(req.query.projectId) || null]
+    )
+    return res
+      .status(200)
+      .json(rows.reverse().map((m) => ({ id: m.id, role: m.role, content: m.content, createdAt: m.created_at })))
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.delete('/history', authenticateJWT, async (req, res, next) => {
+  try {
+    await query('DELETE FROM ai_messages WHERE user_id = ? AND project_id <=> ?', [
+      req.user.id,
+      Number(req.query.projectId) || null,
+    ])
+    return res.status(204).send()
+  } catch (err) {
+    return next(err)
+  }
 })
 
 router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res, next) => {
@@ -102,6 +130,15 @@ router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res,
       userRole: req.user.role,
     })
 
+    // Un échec d'enregistrement ne doit pas faire perdre la réponse
+    try {
+      await query('INSERT INTO ai_messages (user_id, project_id, role, content) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', [
+        req.user.id, projectId || null, 'user', message,
+        req.user.id, projectId || null, 'assistant', result.reply,
+      ])
+    } catch (err) {
+      logger.error(`Historique IA non enregistré : ${err.message}`)
+    }
     return res.status(200).json(result)
   } catch (err) {
     return next(err)

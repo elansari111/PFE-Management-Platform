@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import {
   Eye,
   EyeOff,
@@ -197,6 +197,7 @@ export function AuthPage() {
           isLoginMode ? 'Ton mot de passe' : '8 caractères minimum',
           'password',
         )}
+        {isLoginMode && <Link to="/forgot-password">Mot de passe oublié ?</Link>}
         {!isLoginMode &&
           field('confirm', 'Confirmer le mot de passe', Lock, 'Répète le mot de passe', 'password')}
         {errorMessage && (

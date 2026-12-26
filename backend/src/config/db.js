@@ -54,7 +54,7 @@ export async function runMigrations() {
   try {
     files = (await fs.readdir(migrationsDir))
       .filter((f) => f.endsWith('.sql'))
-      .sort()
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
   } catch {
     return
   }

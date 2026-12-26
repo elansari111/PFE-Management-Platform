@@ -33,6 +33,7 @@ const confirmActionSchema = z.object({
     title: z.string().trim().min(2).max(200),
     priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional().default('MEDIUM'),
     status: z.enum(['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED']).optional().default('TODO'),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   }),
 })
 
@@ -119,8 +120,8 @@ router.post(
       if (projects.length === 0) throw new NotFoundError('Projet introuvable')
 
       const result = await query(
-        'INSERT INTO tasks (title, status, priority, project_id) VALUES (?, ?, ?, ?)',
-        [payload.title, payload.status, payload.priority, payload.projectId]
+        'INSERT INTO tasks (title, status, priority, project_id, due_date) VALUES (?, ?, ?, ?, ?)',
+        [payload.title, payload.status, payload.priority, payload.projectId, payload.dueDate ?? null]
       )
 
       return res.status(201).json({

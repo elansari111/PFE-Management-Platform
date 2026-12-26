@@ -194,7 +194,7 @@ jobs:
           echo "Deploiement de la version : $IMAGE_TAG"
           docker compose -f docker-compose.prod.yml pull
           docker compose -f docker-compose.prod.yml up -d
-	  docker compose -f docker-compose.prod.yml restart prometheus alertmanager loki promtail grafana
+          docker compose -f docker-compose.prod.yml restart prometheus alertmanager loki promtail grafana
 
           # 3) Nettoyage des images orphelines (les images en cours d'usage sont conservées).
           docker image prune -f

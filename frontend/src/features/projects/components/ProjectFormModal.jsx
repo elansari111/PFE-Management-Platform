@@ -162,12 +162,12 @@ export function ProjectFormModal({
           required
           error={errors.status?.message}
           options={[
-            { value: 'PROPOSED', label: 'PROPOSED (Proposition de sujet)' },
-            { value: 'PENDING', label: 'PENDING (En attente d’approbation)' },
-            { value: 'APPROVED', label: 'APPROVED (Validé par l’encadrement)' },
-            { value: 'IN_PROGRESS', label: 'IN_PROGRESS (En cours de développement)' },
-            { value: 'COMPLETED', label: 'COMPLETED (Terminé / Soutenu)' },
-            { value: 'ARCHIVED', label: 'ARCHIVED (Archivé)' },
+            { value: 'PROPOSED', label: 'Proposition de sujet' },
+            { value: 'PENDING', label: 'En attente d’approbation' },
+            { value: 'APPROVED', label: 'Validé par l’encadrement' },
+            { value: 'IN_PROGRESS', label: 'En cours de développement' },
+            { value: 'COMPLETED', label: 'Terminé / Soutenu' },
+            { value: 'ARCHIVED', label: 'Archivé' },
           ]}
           {...register('status')}
         />

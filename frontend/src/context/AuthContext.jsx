@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import apiClient from '../services/apiClient'
 import { isMockEnabled } from '../mocks'
+import { signInWithGooglePopup, signOutFirebase } from '../config/firebase'
 import { AuthContext } from './auth-context'
 
 export function AuthProvider({ children }) {
@@ -89,6 +90,38 @@ export function AuthProvider({ children }) {
     return receivedUser
   }
 
+  const loginWithGoogle = async () => {
+    const { idToken } = await signInWithGooglePopup()
+    try {
+      const response = await apiClient.post('/auth/google', { idToken })
+      const { token: receivedToken, user: receivedUser } = response.data
+
+      setToken(receivedToken)
+      setUser(receivedUser)
+      localStorage.setItem('pfe_token', receivedToken)
+      localStorage.setItem('pfe_user', JSON.stringify(receivedUser))
+
+      return receivedUser
+    } catch (err) {
+      await signOutFirebase()
+      throw err
+    }
+  }
+
+  const linkGoogleAccount = async () => {
+    const { idToken } = await signInWithGooglePopup()
+    try {
+      const response = await apiClient.post('/auth/google/link', { idToken })
+      const updatedUser = response.data
+      setUser(updatedUser)
+      localStorage.setItem('pfe_user', JSON.stringify(updatedUser))
+      return updatedUser
+    } catch (err) {
+      await signOutFirebase()
+      throw err
+    }
+  }
+
   const logout = () => {
     setToken(null)
     setUser(null)
@@ -98,6 +131,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignorer
     }
+    void signOutFirebase()
   }
 
   const updateUser = (updatedUser) => {
@@ -118,6 +152,8 @@ export function AuthProvider({ children }) {
         isLoading,
         login,
         register,
+        loginWithGoogle,
+        linkGoogleAccount,
         logout,
         updateUser,
       }}

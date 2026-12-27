@@ -41,6 +41,9 @@ import { projectService } from '../../features/projects'
 import { useAuth } from '../../context'
 import ProjectFormModal from '../../features/projects/components/ProjectFormModal'
 import ProjectDetailModal from '../../features/projects/components/ProjectDetailModal'
+import { STATUS_LABELS } from '../../features/projects/statusLabels'
+import { CATEGORIES, TECHNOLOGIES } from '../../features/projects/suggestions'
+import { ProgressBar } from '../../features/projects/components/ProgressBar'
 import { RequestsPanel } from '../../features/projects/components/RequestsPanel'
 
 export function ProjectsPage({ query = '' }) {
@@ -66,6 +69,8 @@ export function ProjectsPage({ query = '' }) {
   // Filtres, recherche et affichage
   const [searchTerm, setSearchTerm] = useState(query)
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [technologyFilter, setTechnologyFilter] = useState('')
   const [sortBy, setSortBy] = useState('createdAt')
   const [sortDirection, setSortDirection] = useState('DESC')
   const [viewMode, setViewMode] = useState('table') // 'table' | 'cards'
@@ -95,6 +100,8 @@ export function ProjectsPage({ query = '' }) {
       try {
         const result = await projectService.getProjects({
           status: statusFilter,
+          category: categoryFilter,
+          technology: technologyFilter,
           page: pageToLoad,
           size: pagination.pageSize,
           sortBy,
@@ -123,7 +130,7 @@ export function ProjectsPage({ query = '' }) {
         }
       }
     },
-    [statusFilter, pagination.pageSize, sortBy, sortDirection, searchTerm],
+    [statusFilter, categoryFilter, technologyFilter, pagination.pageSize, sortBy, sortDirection, searchTerm],
   )
 
   useEffect(() => {
@@ -337,13 +344,33 @@ export function ProjectsPage({ query = '' }) {
               className="px-2.5 py-1.5 text-xs bg-slate-50 border border-[#E2E8F0] rounded-lg text-slate-700 focus:outline-none focus:border-[#1E3A8A]"
             >
               <option value="ALL">Tous les statuts</option>
-              <option value="PROPOSED">PROPOSED (Proposés)</option>
-              <option value="PENDING">PENDING (En attente)</option>
-              <option value="APPROVED">APPROVED (Validés)</option>
-              <option value="IN_PROGRESS">IN_PROGRESS (En cours)</option>
-              <option value="COMPLETED">COMPLETED (Terminés)</option>
-              <option value="ARCHIVED">ARCHIVED (Archivés)</option>
+              <option value="PROPOSED">Proposés</option>
+              <option value="PENDING">En attente</option>
+              <option value="APPROVED">Validés</option>
+              <option value="IN_PROGRESS">En cours</option>
+              <option value="COMPLETED">Terminés</option>
+              <option value="ARCHIVED">Archivés</option>
             </select>
+
+            {[
+              ['Filtrer par catégorie', 'Toutes les catégories', CATEGORIES, categoryFilter, setCategoryFilter],
+              ['Filtrer par technologie', 'Toutes les technologies', TECHNOLOGIES, technologyFilter, setTechnologyFilter],
+            ].map(([label, all, values, value, setValue]) => (
+              <select
+                key={label}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                aria-label={label}
+                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-[#E2E8F0] rounded-lg text-slate-700 focus:outline-none focus:border-[#1E3A8A]"
+              >
+                <option value="">{all}</option>
+                {values.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            ))}
 
             <select
               value={`${sortBy}-${sortDirection}`}
@@ -450,12 +477,13 @@ export function ProjectsPage({ query = '' }) {
                       <p className="text-xs text-slate-500 line-clamp-1">
                         {proj.description || 'Sans description'}
                       </p>
+                      <ProgressBar done={proj.doneTasksCount} total={proj.tasksCount} />
                     </div>
                   </TableCell>
 
                   <TableCell>
                     <Badge variant={statusVariant(proj.status)} size="sm" dot>
-                      {proj.status}
+                      {STATUS_LABELS[proj.status] || proj.status}
                     </Badge>
                   </TableCell>
 
@@ -537,7 +565,7 @@ export function ProjectsPage({ query = '' }) {
               <CardHeader className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <Badge variant={statusVariant(proj.status)} size="sm" dot>
-                    {proj.status}
+                    {STATUS_LABELS[proj.status] || proj.status}
                   </Badge>
                   <span className="font-mono text-[11px] text-slate-400">#{proj.id}</span>
                 </div>
@@ -548,6 +576,7 @@ export function ProjectsPage({ query = '' }) {
                   <p className="text-xs text-slate-500 line-clamp-3 mt-1.5 leading-relaxed">
                     {proj.description || 'Aucune description fournie.'}
                   </p>
+                  <ProgressBar done={proj.doneTasksCount} total={proj.tasksCount} />
                 </div>
               </CardHeader>
 

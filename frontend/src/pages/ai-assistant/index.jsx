@@ -6,10 +6,6 @@ import {
   ThumbsDown,
   RotateCcw,
   ArrowUpRight,
-  Paperclip,
-  Folder,
-  ChevronDown,
-  Mic,
   ArrowUp,
   CheckCircle2,
   Clock,
@@ -19,6 +15,7 @@ import { Spinner, useToast } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
 import { projectService } from '../../features/projects'
 import { aiService } from '../../features/ai'
+import { Composer } from '../../features/ai/Composer'
 import { RichText } from '../../features/ai/RichText'
 
 const FOLLOW_UP_CHIPS = [
@@ -44,6 +41,7 @@ export function AIAssistantPage() {
   const [aiStatus, setAiStatus] = useState(null)
   const [messages, setMessages] = useState([WELCOME])
   const [projects, setProjects] = useState([])
+  const [attachment, setAttachment] = useState(null)
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [pendingAction, setPendingAction] = useState(null)
@@ -97,6 +95,7 @@ export function AIAssistantPage() {
 
   const changeProject = (id) => {
     setSelectedProjectId(id)
+    setAttachment(null)
     setProjectTitle(projects.find((p) => String(p.id) === id)?.title || 'Mon projet')
     setMessages([WELCOME])
     setPendingAction(null)
@@ -113,13 +112,13 @@ export function AIAssistantPage() {
   }
 
   const sendMessage = async (text, mode = 'chat') => {
-    const trimmed = text.trim()
+    const trimmed = text.trim() || (attachment ? 'Explique-moi ce document.' : '')
     if (!trimmed || sending) return
 
     const userMsg = {
       id: `u-${Date.now()}`,
       role: 'user',
-      content: trimmed,
+      content: attachment ? `${trimmed}\n📎 ${attachment.name}` : trimmed,
     }
     setMessages((prev) => [...prev, userMsg])
     if (mode === 'chat') setInput('')
@@ -131,6 +130,7 @@ export function AIAssistantPage() {
         projectId: selectedProjectId || null,
         mode,
         message: trimmed,
+        attachment,
         history: messages
           .filter((m) => m.id !== 'welcome')
           .slice(-8)
@@ -356,50 +356,15 @@ export function AIAssistantPage() {
       </div>
 
       {/* Composer en bas */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          sendMessage(input, 'chat')
-        }}
-        className="mt-4 rounded-[20px] border border-[#E9E3FF] bg-white px-4 pt-3 pb-2.5 shadow-sm focus-within:border-[#C4B5FD] transition"
-      >
-        <textarea
-          rows={2}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              sendMessage(input, 'chat')
-            }
-          }}
-          placeholder="Écris ton message…"
-          disabled={sending}
-          className="w-full resize-none bg-transparent text-[15px] text-[#1E293B] placeholder:text-slate-400 focus:outline-none"
-        />
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-3 text-slate-500">
-            <Paperclip className="w-4 h-4 cursor-pointer hover:text-slate-700" />
-            <span className="h-4 w-px bg-slate-200" />
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E293B]">
-              <Folder className="w-4 h-4 text-slate-500" />
-              <span className="truncate max-w-[180px]">{projectTitle}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Mic className="w-4 h-4 text-slate-500 cursor-pointer hover:text-slate-700" />
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              aria-label="Envoyer"
-              className="w-9 h-9 rounded-full bg-[#5B21B6] hover:bg-[#4C1D95] disabled:opacity-40 text-white flex items-center justify-center transition"
-            >
-              <ArrowUp className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </form>
+      <Composer
+        input={input}
+        setInput={setInput}
+        sending={sending}
+        attachment={attachment}
+        setAttachment={setAttachment}
+        projectTitle={projectTitle}
+        onSend={() => sendMessage(input, 'chat')}
+      />
     </div>
   )
 }

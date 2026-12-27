@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import multer from 'multer'
 import { logger } from '../utils/logger.js'
 import { z } from 'zod'
 import { query } from '../config/db.js'
@@ -6,8 +7,9 @@ import { env } from '../config/env.js'
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js'
 import { validateBody } from '../middleware/validate.js'
 import { generateAssistantReply } from '../services/aiService.js'
+import { extractAttachment, transcribeAudio } from '../services/attachmentService.js'
 import { fetchGithubRepoContext } from '../services/githubService.js'
-import { ForbiddenError, NotFoundError } from '../utils/errors.js'
+import { ForbiddenError, NotFoundError, BadRequestError } from '../utils/errors.js'
 
 const router = Router()
 
@@ -20,6 +22,10 @@ const chatSchema = z.object({
     .default('chat'),
   message: z.string().trim().min(1, 'Le message est obligatoire').max(2000),
   // Derniers échanges, pour que l'assistant garde le fil de la conversation
+  attachment: z
+    .object({ name: z.string().max(200), text: z.string().max(12000) })
+    .optional()
+    .nullable(),
   history: z
     .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(6000) }))
     .max(8)
@@ -73,9 +79,36 @@ router.delete('/history', authenticateJWT, async (req, res, next) => {
   }
 })
 
+// Fichiers gardés en mémoire seulement : rien n'est écrit sur le disque
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } })
+
+const singleFile = (req, res, next) =>
+  upload.single('file')(req, res, (err) => {
+    if (err) return next(new BadRequestError('Fichier trop volumineux (3 Mo maximum).'))
+    if (!req.file) return next(new BadRequestError('Aucun fichier reçu.'))
+    return next()
+  })
+
+router.post('/attachment', authenticateJWT, singleFile, async (req, res, next) => {
+  try {
+    const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 200)
+    return res.status(200).json({ name, text: await extractAttachment(req.file) })
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.post('/transcribe', authenticateJWT, singleFile, async (req, res, next) => {
+  try {
+    return res.status(200).json({ text: await transcribeAudio(req.file) })
+  } catch (err) {
+    return next(err)
+  }
+})
+
 router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res, next) => {
   try {
-    const { projectId, githubUrl, mode, message, history } = req.body
+    const { projectId, githubUrl, mode, message, history, attachment } = req.body
     let context = { project: null, tasks: [], deliverables: [], meetings: [], github: null }
 
     if (projectId) {
@@ -123,6 +156,7 @@ router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res,
 
     const result = await generateAssistantReply({
       history,
+      attachment,
       user: { id: req.user.id, firstName: me?.first_name },
       context,
       mode,
@@ -133,7 +167,7 @@ router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res,
     // Un échec d'enregistrement ne doit pas faire perdre la réponse
     try {
       await query('INSERT INTO ai_messages (user_id, project_id, role, content) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', [
-        req.user.id, projectId || null, 'user', message,
+        req.user.id, projectId || null, 'user', attachment ? `${message}\n📎 ${attachment.name}` : message,
         req.user.id, projectId || null, 'assistant', result.reply,
       ])
     } catch (err) {

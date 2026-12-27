@@ -19,7 +19,17 @@ export const aiService = {
     await apiClient.delete('/ai/history', { params: { projectId: projectId || undefined } })
   },
 
-  async chat({ projectId, githubUrl, mode = 'chat', message, history = [] }) {
+  async uploadFile(path, file, name) {
+    const form = new FormData()
+    form.append('file', file, name || file.name)
+    const res = await apiClient.post(path, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    })
+    return res.data
+  },
+
+  async chat({ projectId, githubUrl, mode = 'chat', message, history = [], attachment = null }) {
     if (isMockEnabled()) {
       return {
         reply: `Mode démo actif. Votre question « ${message} » a bien été reçue.`,
@@ -35,6 +45,7 @@ export const aiService = {
       mode,
       message,
       history,
+      attachment,
     })
     return response.data
   },

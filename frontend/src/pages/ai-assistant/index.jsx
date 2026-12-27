@@ -164,7 +164,7 @@ export function AIAssistantPage() {
     setConfirmingAction(true)
     try {
       await aiService.confirmAction(pendingAction)
-      toast.success('Action exécutée : tâche créée dans le projet.')
+      toast.success('Action exécutée : tâche(s) créée(s) dans le projet.')
       setPendingAction(null)
     } catch (err) {
       toast.error(err?.message || 'Action refusée ou impossible.')
@@ -253,7 +253,9 @@ export function AIAssistantPage() {
                   <RichText
                     text={
                       m.id === 'welcome' && user?.firstName
-                        ? m.content.replace('Bonjour !', `Bonjour ${user.firstName} !`)
+                        ? user.role === 'STUDENT'
+                          ? m.content.replace('Bonjour !', `Bonjour ${user.firstName} !`)
+                          : `Bonjour ${user.firstName} ! Je peux vous aider à suivre ${user.role === 'ADMIN' ? 'les projets' : 'votre équipe'} : retards, répartition des tâches et livrables à relire.`
                         : m.content
                     }
                   />
@@ -328,10 +330,17 @@ export function AIAssistantPage() {
         {/* Proposition d'action nécessitant confirmation */}
         {pendingAction && (
           <div className="ml-12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F5F3FF] border border-[#DDD6FE]">
-            <div className="text-xs text-[#4C1D95]">
-              <strong>Action proposée :</strong> {pendingAction.label} («{' '}
-              {pendingAction.payload.title} »)
-              {pendingAction.payload.dueDate && `, échéance ${pendingAction.payload.dueDate}`}
+            <div className="text-xs text-[#4C1D95] min-w-0">
+              <strong>Action proposée :</strong> {pendingAction.label}
+              <ul className="mt-1 space-y-0.5">
+                {(pendingAction.payload.tasks || [pendingAction.payload]).map((t, i) => (
+                  <li key={i}>
+                    • {t.title}
+                    {t.assigneeName && ` → ${t.assigneeName}`}
+                    {t.dueDate && `, échéance ${t.dueDate}`}
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button

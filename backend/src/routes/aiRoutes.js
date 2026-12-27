@@ -8,6 +8,7 @@ import { authenticateJWT, authorizeRoles } from '../middleware/auth.js'
 import { validateBody } from '../middleware/validate.js'
 import { generateAssistantReply } from '../services/aiService.js'
 import { extractAttachment, transcribeAudio } from '../services/attachmentService.js'
+import { notifyTaskAssigned } from '../services/notificationService.js'
 import { fetchGithubRepoContext } from '../services/githubService.js'
 import { ForbiddenError, NotFoundError, BadRequestError } from '../utils/errors.js'
 
@@ -33,16 +34,33 @@ const chatSchema = z.object({
     .default([]),
 })
 
-const confirmActionSchema = z.object({
-  type: z.enum(['CREATE_TASK']),
-  payload: z.object({
-    projectId: z.coerce.number().int().positive(),
-    title: z.string().trim().min(2).max(200),
-    priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional().default('MEDIUM'),
-    status: z.enum(['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED']).optional().default('TODO'),
-    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+const dueDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable()
+const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional().default('MEDIUM')
+const title = z.string().trim().min(2).max(200)
+const projectId = z.coerce.number().int().positive()
+
+const confirmActionSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('CREATE_TASK'),
+    payload: z.object({
+      projectId,
+      title,
+      priority,
+      status: z.enum(['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED']).optional().default('TODO'),
+      dueDate,
+    }),
   }),
-})
+  z.object({
+    type: z.literal('CREATE_TASKS'),
+    payload: z.object({
+      projectId,
+      tasks: z
+        .array(z.object({ title, priority, dueDate, assignedTo: z.number().int().positive().optional() }))
+        .min(1)
+        .max(10),
+    }),
+  }),
+])
 
 router.get('/status', authenticateJWT, (_req, res) => {
   res.status(200).json({
@@ -138,13 +156,34 @@ router.post('/chat', authenticateJWT, validateBody(chatSchema), async (req, res,
         ),
       ])
 
+      const members =
+        (await query(
+          `SELECT u.id, u.first_name, u.last_name, u.role FROM project_members pm
+           JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ?`,
+          [projectId]
+        )) || []
+
       context = {
+        members,
         project: projects[0],
         tasks,
         deliverables,
         meetings,
         github: null,
       }
+    }
+
+    if (req.user.role === 'ADMIN') {
+      const rows =
+        (await query(
+          `SELECT p.title, p.status,
+             (SELECT COUNT(*) FROM project_members pm JOIN users u ON u.id = pm.user_id
+              WHERE pm.project_id = p.id AND u.role = 'STUDENT') AS students,
+             (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id AND t.status <> 'DONE'
+              AND t.due_date < CURDATE()) AS late
+           FROM projects p ORDER BY p.id DESC LIMIT 30`
+        )) || []
+      context.overview = rows.map((p) => `${p.title} (${p.status}, ${p.students} étudiant(s), ${p.late} en retard)`).join('; ')
     }
 
     const effectiveGithubUrl = githubUrl || context.project?.github_url || null
@@ -186,9 +225,30 @@ router.post(
   validateBody(confirmActionSchema),
   async (req, res, next) => {
     try {
-      const { payload } = req.body
-      const projects = await query('SELECT id FROM projects WHERE id = ?', [payload.projectId])
+      const { type, payload } = req.body
+      const projects = await query('SELECT id, title FROM projects WHERE id = ?', [payload.projectId])
       if (projects.length === 0) throw new NotFoundError('Projet introuvable')
+
+      if (type === 'CREATE_TASKS') {
+        const members = await query(
+          `SELECT u.id FROM project_members pm JOIN users u ON u.id = pm.user_id
+           WHERE pm.project_id = ? AND u.role = 'STUDENT'`,
+          [payload.projectId]
+        )
+        const allowed = new Set(members.map((m) => m.id))
+        // Tout est vérifié avant de créer la première tâche
+        if (payload.tasks.some((t) => t.assignedTo && !allowed.has(t.assignedTo))) {
+          throw new BadRequestError('Une tâche est affectée à une personne hors de l’équipe.')
+        }
+        for (const task of payload.tasks) {
+          await query(
+            'INSERT INTO tasks (title, status, priority, project_id, due_date, assigned_to) VALUES (?, ?, ?, ?, ?, ?)',
+            [task.title, 'TODO', task.priority, payload.projectId, task.dueDate ?? null, task.assignedTo ?? null]
+          )
+          if (task.assignedTo) await notifyTaskAssigned(task.assignedTo, task.title, projects[0].title)
+        }
+        return res.status(201).json({ executed: true, type, count: payload.tasks.length })
+      }
 
       const result = await query(
         'INSERT INTO tasks (title, status, priority, project_id, due_date) VALUES (?, ?, ?, ?, ?)',

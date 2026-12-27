@@ -13,6 +13,8 @@ export const projectService = {
     sortBy = 'createdAt',
     direction = 'DESC',
     search = '',
+    category = '',
+    technology = '',
   } = {}) {
     if (isMockEnabled()) {
       return projectMockService.getAllProjects({
@@ -32,6 +34,8 @@ export const projectService = {
       direction,
     }
 
+    if (category) params.category = category
+    if (technology) params.technologies = technology
     if (status && status !== 'ALL') {
       params.status = status
     }

@@ -12,6 +12,7 @@ import {
 import { Modal, Button, Badge, Select, useToast } from '../../../components/ui'
 import { useAuth } from '../../../context/useAuth'
 import { isMockEnabled } from '../../../mocks'
+import { STATUS_LABELS } from '../statusLabels'
 import { projectService } from '../projectService'
 import { userService } from '../../users/userService'
 
@@ -178,7 +179,7 @@ export function ProjectDetailModal({ isOpen, onClose, project, onEdit }) {
             )}
           </div>
           <Badge variant={statusVariant(project.status)} size="md" dot>
-            {project.status}
+            {STATUS_LABELS[project.status] || project.status}
           </Badge>
         </div>
 

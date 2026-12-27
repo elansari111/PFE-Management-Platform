@@ -35,6 +35,7 @@ function mapProjectResponse(row) {
     technologies: row.technologies || null,
     membersCount: Number(row.members_count || 0),
     tasksCount: Number(row.tasks_count || 0),
+    doneTasksCount: Number(row.done_tasks_count || 0),
     deliverablesCount: Number(row.deliverables_count || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -45,6 +46,7 @@ const PROJECT_SELECT = `
   SELECT p.*,
     (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS members_count,
     (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS tasks_count,
+    (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id AND t.status = 'DONE') AS done_tasks_count,
     (SELECT COUNT(*) FROM deliverables d WHERE d.project_id = p.id) AS deliverables_count
   FROM projects p
 `
@@ -274,6 +276,15 @@ router.get('/', async (req, res, next) => {
     if (req.query.status) {
       conditions.push('p.status = ?')
       params.push(req.query.status)
+    }
+
+    for (const column of ['category', 'technologies']) {
+      const value = String(req.query[column] || '').trim().slice(0, 100)
+      if (value) {
+        // Les caractères % et _ saisis sont cherchés tels quels
+        conditions.push(`p.${column} LIKE ?`)
+        params.push(`%${value.replace(/[\\%_]/g, '\\$&')}%`)
+      }
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''

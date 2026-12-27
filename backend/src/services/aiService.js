@@ -164,19 +164,54 @@ function describeTask(task, userId) {
     .join(', ')
 }
 
-const TASK_LINE = /^[ \t*-]*TACHE_PROPOSEE\s*:\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(LOW|MEDIUM|HIGH)[ \t*]*$/m
+const TASK_LINE =
+  /^[ \t*-]*TACHE_PROPOSEE\s*:\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(LOW|MEDIUM|HIGH)(?:\s*\|\s*(\d+))?[ \t*]*$/gm
 
-// Sépare la ligne « tâche proposée » du texte affiché
-export function extractTask(text) {
-  const match = text.match(TASK_LINE)
-  const reply = text.replace(/^.*TACHE_PROPOSEE.*$/gm, '').trim()
-  if (!match) return { reply, task: null }
-  return { reply, task: { title: match[1].slice(0, 200), dueDate: match[2], priority: match[3] } }
+// Sépare les lignes « tâche proposée » du texte affiché
+export function extractTasks(text) {
+  const tasks = [...text.matchAll(TASK_LINE)].slice(0, 10).map((m) => ({
+    title: m[1].slice(0, 200),
+    dueDate: m[2],
+    priority: m[3],
+    ...(m[4] && { assignedTo: Number(m[4]) }),
+  }))
+  return { reply: text.replace(/^.*TACHE_PROPOSEE.*$/gm, '').trim(), tasks }
+}
+
+const ROLE_GUIDES = {
+  STUDENT: 'Tu aides un étudiant : explique comment avancer sur SES tâches et ses livrables. Ne propose pas de répartir le travail des autres.',
+  SUPERVISOR:
+    'Tu assistes un encadrant : suivi de l’équipe, charge de chaque étudiant, retards, répartition des tâches, critères pour relire les livrables et préparation des réunions. Ne lui explique pas comment faire le travail à la place des étudiants.',
+  ADMIN:
+    'Tu assistes un administrateur : vue d’ensemble des projets, projets sans étudiant ou en retard, répartition et organisation. Pas de conseils de rédaction destinés aux étudiants.',
+}
+
+const TASK_FORMAT = `
+Si on te demande de créer, répartir ou affecter des tâches, écris une ligne par tâche (10 au maximum), au format exact :
+TACHE_PROPOSEE: titre précis | AAAA-MM-JJ (date future) | LOW, MEDIUM ou HIGH | identifiant numérique de l’étudiant
+Répartis équitablement entre les étudiants de l’équipe selon leur charge actuelle. Sans étudiant dans l’équipe, omets l’identifiant.`
+
+function describeTeam(members = [], tasks = []) {
+  const students = members.filter((m) => m.role === 'STUDENT')
+  if (students.length === 0) return 'Aucun étudiant'
+  return students
+    .map((m) => {
+      const open = tasks.filter((t) => t.assigned_to === m.id && t.status !== 'DONE').length
+      return `${m.first_name} ${m.last_name} (identifiant ${m.id}, ${open} tâche(s) en cours)`
+    })
+    .join('; ')
 }
 
 // Questions proposées selon l'état réel du projet
-export function buildSuggestions({ project, tasks, deliverables, meetings }) {
+export function buildSuggestions({ project, tasks, deliverables, meetings }, role = 'STUDENT') {
+  if (role === 'ADMIN' && !project) return ['Quels projets sont en retard ?', 'Quels projets n’ont pas d’étudiant ?']
   if (!project) return []
+  if (role !== 'STUDENT') {
+    const list = ['Répartir les tâches entre les étudiants', 'Qui est en retard ?']
+    if (deliverables.some((d) => d.status === 'SUBMITTED')) list.unshift('Que vérifier dans les livrables à relire ?')
+    list.push('Préparer la prochaine réunion')
+    return list.slice(0, 3)
+  }
   const today = day(new Date())
   const list = []
   if (tasks.some((t) => t.status !== 'DONE' && t.due_date && day(t.due_date) < today)) {
@@ -231,10 +266,12 @@ Réunions (${context.meetings.length}): ${context.meetings.map((m) => `${m.title
 Date du jour: ${day(new Date())}
 Utilisateur: ${user.firstName || 'inconnu'} (rôle ${userRole})
 Mode demandé: ${mode}
-${canCreateTask ? '\nSi une tâche de suivi est utile, termine par une seule ligne au format exact : TACHE_PROPOSEE: titre précis | AAAA-MM-JJ (date future) | LOW, MEDIUM ou HIGH\n' : ''}
+${canCreateTask ? TASK_FORMAT : ''}
+
+${ROLE_GUIDES[userRole] || ROLE_GUIDES.STUDENT}
 
 Contexte projet:
-${contextSummary}`,
+${contextSummary}${project ? `\nÉquipe: ${describeTeam(context.members, context.tasks)}` : ''}${context.overview ? `\nTous les projets: ${context.overview}` : ''}`,
       },
       ...history,
       {
@@ -262,12 +299,27 @@ ${contextSummary}`,
     reply = buildFallbackReply(context, mode, message)
   }
 
-  const extracted = extractTask(reply)
+  const extracted = extractTasks(reply)
   reply = extracted.reply
+
+  // Seuls les étudiants de l'équipe peuvent être affectés
+  const students = new Map(
+    (context.members || []).filter((m) => m.role === 'STUDENT').map((m) => [m.id, `${m.first_name} ${m.last_name}`])
+  )
+  const proposed = extracted.tasks.map(({ assignedTo, ...task }) =>
+    students.has(assignedTo) ? { ...task, assignedTo, assigneeName: students.get(assignedTo) } : task
+  )
 
   let suggestedAction = null
   const wantsTask = mode === 'risk_alerts' || /t[âa]che|task|action/i.test(message)
-  if (canCreateTask && (extracted.task || wantsTask)) {
+  if (canCreateTask && (proposed.length > 1 || proposed[0]?.assignedTo)) {
+    reply = reply || 'Voici la répartition proposée :'
+    suggestedAction = {
+      type: 'CREATE_TASKS',
+      label: `Créer ${proposed.length} tâche(s)`,
+      payload: { projectId: project.id, tasks: proposed },
+    }
+  } else if (canCreateTask && (proposed.length === 1 || wantsTask)) {
     suggestedAction = {
       type: 'CREATE_TASK',
       label: 'Créer la tâche proposée',
@@ -276,7 +328,7 @@ ${contextSummary}`,
         title: `Suivi : ${project.title.slice(0, 40)}`,
         priority: 'MEDIUM',
         status: 'TODO',
-        ...extracted.task,
+        ...proposed[0],
       },
     }
   }
@@ -285,7 +337,7 @@ ${contextSummary}`,
     reply,
     source,
     suggestedAction,
-    suggestions: buildSuggestions(context),
+    suggestions: buildSuggestions(context, userRole),
     disclaimer:
       'L’assistant fournit des suggestions ; les validations, évaluations et décisions restent humaines.',
   }

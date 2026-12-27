@@ -19,6 +19,7 @@ import { Spinner, useToast } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
 import { projectService } from '../../features/projects'
 import { aiService } from '../../features/ai'
+import { RichText } from '../../features/ai/RichText'
 
 const FOLLOW_UP_CHIPS = [
   'Générer les cas de test',
@@ -248,8 +249,14 @@ export function AIAssistantPage() {
                   <span className="text-sm font-semibold text-[#1E293B]">AI Encadrant</span>
                   {m.time && <span className="text-xs text-slate-400">{m.time}</span>}
                 </div>
-                <div className="text-[15px] text-[#1E293B] leading-relaxed whitespace-pre-line">
-                  {m.content}
+                <div className="text-[15px] text-[#1E293B] leading-relaxed">
+                  <RichText
+                    text={
+                      m.id === 'welcome' && user?.firstName
+                        ? m.content.replace('Bonjour !', `Bonjour ${user.firstName} !`)
+                        : m.content
+                    }
+                  />
                 </div>
 
                 {/* Actions sous la réponse */}

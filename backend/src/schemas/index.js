@@ -27,6 +27,15 @@ export const registerSchema = z.object({
   password: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères').max(100),
 })
 
+export const verifyEmailSchema = z.object({
+  email: z.string().trim().email('Adresse email invalide').max(180),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Le code de vérification doit contenir 6 chiffres'),
+})
+
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email('Adresse email invalide').max(180),
+})
+
 export const loginSchema = z.object({
   email: z.string().trim().email('Adresse email invalide'),
   password: z.string().min(1, 'Le mot de passe est obligatoire'),

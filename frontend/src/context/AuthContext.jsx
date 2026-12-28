@@ -80,14 +80,32 @@ export function AuthProvider({ children }) {
 
   const register = async (userData) => {
     const response = await apiClient.post('/auth/register', userData)
+    if (response.data?.requiresVerification) {
+      return response.data
+    }
+
+    const { token: receivedToken, user: receivedUser } = response.data
+    setToken(receivedToken)
+    setUser(receivedUser)
+    localStorage.setItem('pfe_token', receivedToken)
+    localStorage.setItem('pfe_user', JSON.stringify(receivedUser))
+    return receivedUser
+  }
+
+  const verifyEmail = async (email, otp) => {
+    const response = await apiClient.post('/auth/verify-email', { email, otp })
     const { token: receivedToken, user: receivedUser } = response.data
 
     setToken(receivedToken)
     setUser(receivedUser)
     localStorage.setItem('pfe_token', receivedToken)
     localStorage.setItem('pfe_user', JSON.stringify(receivedUser))
-
     return receivedUser
+  }
+
+  const resendVerification = async (email) => {
+    const response = await apiClient.post('/auth/resend-verification', { email })
+    return response.data
   }
 
   const loginWithGoogle = async () => {
@@ -152,6 +170,8 @@ export function AuthProvider({ children }) {
         isLoading,
         login,
         register,
+        verifyEmail,
+        resendVerification,
         loginWithGoogle,
         linkGoogleAccount,
         logout,

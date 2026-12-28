@@ -290,7 +290,7 @@ describe('Phase 4 - Tests Fonctionnels & Qualité Frontend', () => {
 
     it('gère les erreurs en mode API réel avec affichage de l’ErrorState', async () => {
       setMockMode(false)
-      vi.spyOn(apiClient, 'get').mockRejectedValueOnce({
+      vi.spyOn(apiClient, 'get').mockRejectedValue({
         message: 'Impossible de contacter le serveur backend.',
         status: 500,
       })

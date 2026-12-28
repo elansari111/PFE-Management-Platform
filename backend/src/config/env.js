@@ -42,6 +42,8 @@ export const env = {
   uploadDir: path.resolve(process.env.UPLOAD_DIR || './uploads'),
   firebase: {
     projectId: process.env.FIREBASE_PROJECT_ID || '',
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
+    privateKey: process.env.FIREBASE_PRIVATE_KEY || '',
     credentialsPath: process.env.GOOGLE_APPLICATION_CREDENTIALS || '',
   },
   ai: {

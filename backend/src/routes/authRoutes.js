@@ -126,10 +126,18 @@ router.post('/google', authRateLimiter, validateBody(googleAuthSchema), async (r
     const googleUser = await verifyGoogleIdToken(idToken)
 
     // CAS 2 : Utilisateur Google déjà inscrit (identifié par firebase_uid)
-    const byUid = await query('SELECT * FROM users WHERE firebase_uid = ?', [googleUser.uid])
+    let byUid
+    try {
+      byUid = await query('SELECT * FROM users WHERE firebase_uid = ?', [googleUser.uid])
+    } catch (err) {
+      logger.error(`Google Auth - échec recherche MySQL par firebase_uid : ${err?.code || err?.message}`)
+      throw err
+    }
+
     if (byUid.length > 0) {
       const user = byUid[0]
       if (!user.active) {
+        logger.warn(`Google Auth - compte désactivé userId=${user.id}`)
         throw new UnauthorizedError('Ce compte utilisateur est désactivé')
       }
 
@@ -139,6 +147,7 @@ router.post('/google', authRateLimiter, validateBody(googleAuthSchema), async (r
       }
 
       const token = signToken(user)
+      logger.info(`Google Auth - connexion réussie userId=${user.id} role=${user.role}`)
       return res.status(200).json({
         token,
         tokenType: 'Bearer',
@@ -147,12 +156,21 @@ router.post('/google', authRateLimiter, validateBody(googleAuthSchema), async (r
     }
 
     // CAS 3 & 4 : Email déjà utilisé par un compte classique (pas de liaison automatique)
-    const byEmail = await query('SELECT * FROM users WHERE email = ?', [googleUser.email])
+    let byEmail
+    try {
+      byEmail = await query('SELECT * FROM users WHERE email = ?', [googleUser.email])
+    } catch (err) {
+      logger.error(`Google Auth - échec recherche MySQL par email : ${err?.code || err?.message}`)
+      throw err
+    }
+
     if (byEmail.length > 0) {
       const existingUser = byEmail[0]
       if (!existingUser.active) {
+        logger.warn(`Google Auth - compte classique désactivé userId=${existingUser.id}`)
         throw new UnauthorizedError('Ce compte utilisateur est désactivé')
       }
+      logger.warn(`Google Auth - conflit email compte classique existant userId=${existingUser.id}`)
       throw new ConflictError(
         'Un compte existe déjà avec cette adresse e-mail. Connectez-vous avec votre mot de passe puis associez votre compte Google depuis votre profil.'
       )
@@ -191,11 +209,13 @@ router.post('/google', authRateLimiter, validateBody(googleAuthSchema), async (r
           )
         }
       } else {
+        logger.error(`Google Auth - échec création utilisateur MySQL : ${err?.code || err?.message}`)
         throw err
       }
     }
 
     const token = signToken(createdUser)
+    logger.info(`Google Auth - inscription STUDENT réussie userId=${createdUser.id}`)
     return res.status(200).json({
       token,
       tokenType: 'Bearer',

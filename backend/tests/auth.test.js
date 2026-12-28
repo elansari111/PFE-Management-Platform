@@ -11,6 +11,12 @@ vi.mock('../src/config/db.js', () => ({
   closePool: vi.fn(),
 }))
 
+vi.mock('../src/services/mailService.js', () => ({
+  sendVerificationOtpEmail: vi.fn().mockResolvedValue(undefined),
+  sendPasswordReset: vi.fn().mockResolvedValue(undefined),
+  sendPasswordChangedConfirmation: vi.fn().mockResolvedValue(undefined),
+}))
+
 const { createApp } = await import('../src/app.js')
 const { signToken } = await import('../src/middleware/auth.js')
 
@@ -21,21 +27,11 @@ describe('Auth API (/api/v1/auth)', () => {
     mockQuery.mockReset()
   })
 
-  it('POST /api/v1/auth/register creates a STUDENT user and returns JWT', async () => {
+  it('POST /api/v1/auth/register initiates OTP email verification without issuing JWT', async () => {
     mockQuery
-      .mockResolvedValueOnce([]) // email check
-      .mockResolvedValueOnce({ insertId: 10 }) // insert
-      .mockResolvedValueOnce([
-        {
-          id: 10,
-          first_name: 'Salma',
-          last_name: 'Test',
-          email: 'salma@pfe.local',
-          role: 'STUDENT',
-          active: 1,
-          created_at: new Date().toISOString(),
-        },
-      ])
+      .mockResolvedValueOnce([]) // users email check
+      .mockResolvedValueOnce([]) // pending email_verifications check
+      .mockResolvedValueOnce({ affectedRows: 1 }) // upsert email_verifications
 
     const res = await request(app).post('/api/v1/auth/register').send({
       firstName: 'Salma',
@@ -44,10 +40,10 @@ describe('Auth API (/api/v1/auth)', () => {
       password: 'Password123!',
     })
 
-    expect(res.status).toBe(201)
-    expect(res.body.token).toBeTruthy()
-    expect(res.body.tokenType).toBe('Bearer')
-    expect(res.body.user.role).toBe('STUDENT')
+    expect(res.status).toBe(202)
+    expect(res.body.requiresVerification).toBe(true)
+    expect(res.body.token).toBeUndefined()
+    expect(res.body.otp).toBeUndefined()
   })
 
   it('POST /api/v1/auth/register returns 409 on duplicate email', async () => {

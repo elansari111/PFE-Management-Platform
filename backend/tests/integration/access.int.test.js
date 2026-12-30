@@ -24,8 +24,15 @@ describe.skipIf(!process.env.INTEGRATION)('Intégration API + MySQL', () => {
 
     const email = `int${stamp}@pfe.local`
     await request(app)
-      .post('/api/v1/auth/register')
-      .send({ firstName: 'Test', lastName: 'Externe', email, password: 'Password123!' })
+      .post('/api/v1/users')
+      .set('Authorization', admin.token)
+      .send({
+        firstName: 'Test',
+        lastName: 'Externe',
+        email,
+        password: 'Password123!',
+        role: 'STUDENT',
+      })
       .expect(201)
     outsider = await login(email)
 
